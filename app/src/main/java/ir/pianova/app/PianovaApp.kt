@@ -731,7 +731,7 @@ private fun ProgressScreen(learnerId: String) {
 }
 
 @Composable
-private fun SettingsScreen(
+internal fun SettingsScreen(
     onAboutClick: () -> Unit,
     onBackupClick: () -> Unit,
     midiDevices: List<UsbMidiDeviceStatus>,
