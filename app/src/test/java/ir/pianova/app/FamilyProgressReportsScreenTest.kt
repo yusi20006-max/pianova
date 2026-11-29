@@ -175,6 +175,30 @@ class FamilyProgressReportsScreenTest {
             .assertIsDisplayed()
     }
 
+    @Test
+    fun familyReportsRemainScrollableInLandscapeHeight() {
+        composeRule.setContent {
+            Box(Modifier.width(640.dp).height(320.dp)) {
+                MaterialTheme {
+                    FamilyProgressReportsScreen(
+                        familyId = "family-a",
+                        familyRepository = familyRepository,
+                        database = database,
+                        onBack = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("گزارش خانواده").assertIsDisplayed()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("مشاهده گزارش آراد").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("مشاهده گزارش آراد")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
     private fun learner(id: String, name: String) = ir.pianova.app.domain.family.LearnerProfile(
         learnerId = id,
         familyId = "family-a",
