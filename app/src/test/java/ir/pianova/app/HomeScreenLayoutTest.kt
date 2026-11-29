@@ -10,6 +10,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -42,12 +45,12 @@ class HomeScreenLayoutTest {
         }
 
         composeRule.onNodeWithText("از همین‌جا شروع کن").assertIsDisplayed()
-        composeRule.onNodeWithText("انتخاب مسیر و سطح")
-            .performScrollTo()
-            .assertIsDisplayed()
-        composeRule.onNodeWithText("پیشرفت من")
-            .performScrollTo()
-            .assertIsDisplayed()
+        composeRule.onNodeWithTag("home-screen-list")
+            .performScrollToNode(hasText("انتخاب مسیر و سطح"))
+        composeRule.onNodeWithText("انتخاب مسیر و سطح").assertIsDisplayed()
+        composeRule.onNodeWithTag("home-screen-list")
+            .performScrollToNode(hasText("پیشرفت من"))
+        composeRule.onNodeWithText("پیشرفت من").assertIsDisplayed()
     }
     @Test
     fun dashboardRemainsScrollableInLandscapeHeight() {
@@ -66,6 +69,7 @@ class HomeScreenLayoutTest {
         }
 
         composeRule.onNodeWithText("از همین‌جا شروع کن").assertIsDisplayed()
-        composeRule.onNodeWithText("پیشرفت من").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("home-screen-list").performScrollToNode(hasText("پیشرفت من"))
+        composeRule.onNodeWithText("پیشرفت من").assertIsDisplayed()
     }
 }
