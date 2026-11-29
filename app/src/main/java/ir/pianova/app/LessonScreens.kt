@@ -79,6 +79,7 @@ import ir.pianova.app.domain.evaluation.EvaluationStatus
 import ir.pianova.app.domain.lesson.flattenedSteps
 import ir.pianova.app.domain.lesson.SkillAttempt
 import ir.pianova.app.domain.lesson.previewNotesAt
+import ir.pianova.app.domain.lesson.resolveLessonResumeIndex
 import ir.pianova.app.domain.lesson.targetMidiNotes
 import ir.pianova.app.domain.model.Lesson
 import ir.pianova.app.domain.model.LessonAudience
@@ -391,10 +392,13 @@ fun LessonPlayerScreen(
                 .getOrDefault(emptyList())
         }.orEmpty()
         completedStepIds = savedIds.toSet()
-        val savedStepIndex = if (existing?.isCompleted == true) -1 else {
-            entries.indexOfFirst { it.step.id == existing?.currentStepId && it.chapterId == startChapterId }
-        }
-        stepIndex = savedStepIndex.takeIf { it >= 0 } ?: startIndex
+        stepIndex = resolveLessonResumeIndex(
+            entries = entries,
+            chapterId = startChapterId,
+            currentStepId = existing?.currentStepId,
+            lessonCompleted = existing?.isCompleted == true,
+            startIndex = startIndex
+        )
         progressLoaded = true
     }
 
