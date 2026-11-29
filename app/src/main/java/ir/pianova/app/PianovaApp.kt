@@ -814,13 +814,13 @@ private fun MoreScreen(navController: NavHostController, onAboutClick: () -> Uni
             MenuEntry("خانه و داشبورد", "آماده", "home"),
             MenuEntry("مسیر یادگیری", "آماده", "learning"),
             MenuEntry("انتخاب مسیر و سطح", "آماده", "paths"),
-            MenuEntry("درس‌ها و دوره‌ها", "در حال توسعه", "learning"),
-            MenuEntry("تمرین روزانه", "در حال توسعه", "learning"),
+            MenuEntry("درس‌ها و دوره‌ها", "آماده", "learning"),
+            MenuEntry("تمرین‌های درون درس", "آماده", "learning"),
             MenuEntry("پیانو آزاد", "آماده", "practice")
         ),
         "کتابخانه و پیشرفت" to listOf(
-            MenuEntry("کتابخانه آهنگ‌ها", "در حال توسعه", "library"),
-            MenuEntry("پیشرفت و دستاوردها", "در حال توسعه", "progress"),
+            MenuEntry("کتابخانه آهنگ‌ها", "آماده", "library"),
+            MenuEntry("پیشرفت و دستاوردها", "آماده", "progress"),
             MenuEntry("گزارش خانواده", "آماده", "family-reports"),
             MenuEntry("پشتیبان‌گیری و بازیابی خانواده", "آماده", "family-backup")
         ),
@@ -831,7 +831,7 @@ private fun MoreScreen(navController: NavHostController, onAboutClick: () -> Uni
         ),
         "امکانات توسعه" to listOf(
             MenuEntry("ضبط و بازپخش اجرا", "آینده", future = true),
-            MenuEntry("اتصال MIDI", "آینده", future = true),
+            MenuEntry("اتصال MIDI", "آماده", "settings"),
             MenuEntry("مربی هوشمند", "آینده", future = true)
         ),
         "حساب و برنامه" to listOf(
