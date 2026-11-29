@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import ir.pianova.app.domain.family.Family
 import ir.pianova.app.domain.family.FamilyRepository
@@ -112,11 +113,11 @@ class FamilyManagementScreenTest {
         composeRule.onNodeWithText("کودک").assertIsDisplayed()
         composeRule.onNodeWithText("نوجوان").assertIsDisplayed()
         composeRule.onNodeWithText("بزرگسال").assertIsDisplayed()
-        composeRule.onNodeWithText("🎹").assertIsDisplayed()
-        composeRule.onNodeWithText("🎼").assertIsDisplayed()
-        composeRule.onNodeWithText("🎵").assertIsDisplayed()
-        composeRule.onNodeWithText("🌟").assertIsDisplayed()
-        composeRule.onNodeWithText("🎧").assertIsDisplayed()
+        composeRule.onNodeWithText("🎹").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("🎼").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("🎵").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("🌟").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("🎧").performScrollTo().assertIsDisplayed()
     }
 
 }
