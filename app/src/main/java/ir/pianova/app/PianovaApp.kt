@@ -812,10 +812,8 @@ private fun MoreScreen(navController: NavHostController, onAboutClick: () -> Uni
     val groups = listOf(
         "یادگیری و تمرین" to listOf(
             MenuEntry("خانه و داشبورد", "آماده", "home"),
-            MenuEntry("مسیر یادگیری", "آماده", "learning"),
+            MenuEntry("درس‌ها", "آماده", "learning"),
             MenuEntry("انتخاب مسیر و سطح", "آماده", "paths"),
-            MenuEntry("درس‌ها و دوره‌ها", "آماده", "learning"),
-            MenuEntry("تمرین‌های درون درس", "آماده", "learning"),
             MenuEntry("پیانو آزاد", "آماده", "practice")
         ),
         "کتابخانه و پیشرفت" to listOf(
