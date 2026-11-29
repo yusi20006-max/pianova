@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,6 +67,7 @@ private val FallingLeftNote = Color(0xFFFBBF24)
 private val FallingBothNote = Color(0xFFA78BFA)
 
 /** Frame-clock-driven song practice, aligned to the same keyboard geometry as free play. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FallingNotesScreen(
     learnerId: String,
