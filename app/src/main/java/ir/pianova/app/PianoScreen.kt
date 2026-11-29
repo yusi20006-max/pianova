@@ -45,6 +45,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -65,6 +72,8 @@ import ir.pianova.app.core.database.PracticeSessionEntity
 import ir.pianova.app.data.persistence.ProgressRepository
 import java.util.UUID
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberCoroutineScope
 
 private val PianoWhite = Color(0xFFF1F5F6)
 private val PianoBlack = Color(0xFF10232B)
@@ -322,11 +331,31 @@ fun PianoPlayableKeys(
     val currentLabelMode by rememberUpdatedState(labelMode)
     val currentCount by rememberUpdatedState(noteCount.coerceIn(1, 48))
     val hapticFeedback = LocalHapticFeedback.current
+    val accessibilityScope = rememberCoroutineScope()
     val pressedNotes = remember { mutableStateMapOf<Int, Int>() }
 
     Canvas(
         modifier = modifier
-            .semantics { contentDescription = "صفحه‌کلید پیانو، محدوده ${midiLabel(firstMidi, 1)} تا ${midiLabel((firstMidi + currentCount - 1).coerceAtMost(108), 1)}" }
+            .semantics {
+                contentDescription = "صفحه‌کلید پیانو، محدوده ${midiLabel(firstMidi, 1)} تا ${midiLabel((firstMidi + currentCount - 1).coerceAtMost(108), 1)}"
+                customActions = (0 until currentCount).map { index ->
+                    val note = (currentStart + index).coerceAtMost(108)
+                    val noteName = midiLabel(note, currentLabelMode).ifBlank { "MIDI $note" }
+                    CustomAccessibilityAction("نواختن نت $noteName") {
+                        if (!currentEnabled) {
+                            false
+                        } else {
+                            accessibilityScope.launch {
+                                if (currentOn(note, 0.8f)) {
+                                    delay(300)
+                                    currentOff(note)
+                                }
+                            }
+                            true
+                        }
+                    }
+                }
+            }
             .background(Color(0xFF172635), RoundedCornerShape(10.dp))
             .padding(3.dp)
             .pointerInput(enabled, firstMidi, noteCount, hapticEnabled) {
@@ -472,7 +501,15 @@ private fun PianoRangeOverview(
 ) {
     Canvas(
         modifier = modifier
-            .semantics { contentDescription = "نمای کلی ۸۸ کلاویه؛ لمس برای انتخاب محدودهٔ صفحه‌کلید" }
+            .semantics {
+                contentDescription = "نمای کلی ۸۸ کلاویه؛ لمس برای انتخاب محدودهٔ صفحه‌کلید"
+                role = Role.Slider
+                progressBarRangeInfo = ProgressBarRangeInfo(firstMidi.toFloat(), 21f..84f, steps = 62)
+                setProgress { selected ->
+                    onSelect(selected.roundToInt().coerceIn(21, 84))
+                    true
+                }
+            }
             .background(Color(0xFF172635), RoundedCornerShape(7.dp))
             .pointerInput(Unit) {
                 awaitPointerEventScope {
