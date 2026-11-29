@@ -1,10 +1,14 @@
 package ir.pianova.app
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import ir.pianova.app.domain.family.Family
 import ir.pianova.app.domain.family.FamilyRepository
 import ir.pianova.app.domain.family.LearnerAudience
@@ -88,4 +92,30 @@ class FamilyManagementScreenTest {
             return existing
         }
     }
+
+    @Test
+    fun familyProfileChipsRemainAvailableAtCompactWidth() {
+        val repository = FakeFamilyRepository(emptyList())
+        composeRule.setContent {
+            Box(Modifier.width(320.dp).height(640.dp)) {
+                MaterialTheme {
+                    FamilyManagementScreen(
+                        repository = repository,
+                        familyId = "family-a",
+                        initialSetup = false,
+                        onComplete = {}
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("کودک").assertIsDisplayed()
+        composeRule.onNodeWithText("نوجوان").assertIsDisplayed()
+        composeRule.onNodeWithText("بزرگسال").assertIsDisplayed()
+        composeRule.onNodeWithText("🎹").assertIsDisplayed()
+        composeRule.onNodeWithText("🎼").assertIsDisplayed()
+        composeRule.onNodeWithText("🎵").assertIsDisplayed()
+        composeRule.onNodeWithText("🌟").assertIsDisplayed()
+        composeRule.onNodeWithText("🎧").assertIsDisplayed()
+    }
+
 }
