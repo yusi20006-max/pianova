@@ -1,6 +1,14 @@
 package ir.pianova.app
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -136,6 +144,35 @@ class FamilyProgressReportsScreenTest {
         }
         composeRule.onNodeWithText("آخرین فعالیت در درس").performScrollTo().assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("آخرین فعالیت در درس").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun familyReportsRemainScrollableOnCompactWidthWithLargeFontScale() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, fontScale = 1.5f)) {
+                Box(Modifier.width(320.dp).height(360.dp)) {
+                    MaterialTheme {
+                        FamilyProgressReportsScreen(
+                            familyId = "family-a",
+                            familyRepository = familyRepository,
+                            database = database,
+                            onBack = {}
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("گزارش خانواده").assertIsDisplayed()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("مشاهده گزارش آراد").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("مشاهده گزارش آراد")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("مشاهده گزارش نورا")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     private fun learner(id: String, name: String) = ir.pianova.app.domain.family.LearnerProfile(
