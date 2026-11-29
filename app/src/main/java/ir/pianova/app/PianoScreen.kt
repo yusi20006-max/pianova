@@ -213,52 +213,78 @@ fun PianoScreen(
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("پیانوا", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(status, color = Color(0xFF9FB3C1), fontSize = 10.sp, maxLines = 2)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("پیانوا", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(status, color = Color(0xFF9FB3C1), fontSize = 10.sp, maxLines = 2)
+                    }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    TextButton(onClick = {
-                        labelMode = (labelMode + 1) % 3
-                        onLearnerPreferenceChanged(volume, labelMode, firstMidi)
-                    }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    TextButton(
+                        onClick = {
+                            labelMode = (labelMode + 1) % 3
+                            onLearnerPreferenceChanged(volume, labelMode, firstMidi)
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Text(when (labelMode) { 0 -> "نام فارسی"; 1 -> "Latin"; else -> "بدون نام" }, color = Color(0xFF7DD3FC), fontSize = 11.sp)
                     }
-                    TextButton(onClick = { sustain = !sustain; onSustain(sustain) }, enabled = running) {
+                    TextButton(
+                        onClick = { sustain = !sustain; onSustain(sustain) },
+                        enabled = running,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Text(if (sustain) "پدال روشن" else "پدال خاموش", color = if (sustain) PianoPressed else Color.White, fontSize = 11.sp)
                     }
-                    Button(
-                        onClick = if (running) onStop else onStart,
-                        enabled = ready && !status.contains("در حال بازیابی"),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 5.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF164E63))
-                    ) { Text(if (running) "توقف صدا" else if (status.contains("تلاش دوباره")) "تلاش دوباره" else "شروع صدا", fontSize = 11.sp) }
+                }
+                Button(
+                    onClick = if (running) onStop else onStart,
+                    enabled = ready && !status.contains("در حال بازیابی"),
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF164E63))
+                ) {
+                    Text(if (running) "توقف صدا" else if (status.contains("تلاش دوباره")) "تلاش دوباره" else "شروع صدا", fontSize = 11.sp)
                 }
             }
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text("بلندی", color = Color(0xFFCBD5E1), fontSize = 11.sp)
-                Slider(
-                    value = volume,
-                    onValueChange = {
-                        volume = it
-                        onLearnerPreferenceChanged(volume, labelMode, firstMidi)
-                        if (running) onVolume(it)
-                    },
-                    enabled = running,
-                    valueRange = 0.05f..1f,
-                    modifier = Modifier.weight(1f).height(48.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("بلندی", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                    Slider(
+                        value = volume,
+                        onValueChange = {
+                            volume = it
+                            onLearnerPreferenceChanged(volume, labelMode, firstMidi)
+                            if (running) onVolume(it)
+                        },
+                        enabled = running,
+                        valueRange = 0.05f..1f,
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    )
+                }
+                Text(
+                    "محدوده: ${midiLabel(firstMidi, 1)} تا ${midiLabel((firstMidi + 23).coerceAtMost(108), 1)}",
+                    color = Color.White,
+                    fontSize = 11.sp
                 )
-                Text("محدوده: ${midiLabel(firstMidi, 1)} تا ${midiLabel((firstMidi + 23).coerceAtMost(108), 1)}", color = Color.White, fontSize = 11.sp)
             }
 
             Row(
@@ -300,11 +326,12 @@ fun PianoScreen(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("نمای کامل ۸۸ کلاویه  •  A0 تا C8", color = Color(0xFFCBD5E1), fontSize = 10.sp)
-                    Text("برای انتخاب محدوده لمس کنید", color = Color(0xFF7DD3FC), fontSize = 10.sp)
-                }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text("نمای کامل ۸۸ کلاویه  •  A0 تا C8", color = Color(0xFFCBD5E1), fontSize = 10.sp)
+                Text("برای انتخاب محدوده لمس کنید", color = Color(0xFF7DD3FC), fontSize = 10.sp)
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     PianoRangeOverview(
                         firstMidi = firstMidi,
