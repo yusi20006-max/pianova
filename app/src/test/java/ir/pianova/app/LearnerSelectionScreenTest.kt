@@ -3,8 +3,12 @@ package ir.pianova.app
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import ir.pianova.app.domain.family.LearnerAudience
 import ir.pianova.app.domain.family.LearnerProfile
 import org.junit.Assert.assertEquals
@@ -75,4 +79,26 @@ class LearnerSelectionScreenTest {
         composeRule.onNodeWithText("هنوز هنرجویی ثبت نشده است.").assertIsDisplayed()
         composeRule.onNodeWithText("مدیریت خانواده و پروفایل‌ها").assertIsDisplayed()
     }
+
+    @Test
+    fun emptyFamilyChooserCanScrollInCompactHeight() {
+        composeRule.setContent {
+            Box(Modifier.height(280.dp)) {
+                MaterialTheme {
+                    LearnerSelectionScreen(
+                        learners = emptyList(),
+                        lastActiveLearnerId = null,
+                        destinationLabel = { "مسیر یادگیری" },
+                        onSelectLearner = {},
+                        onManageFamily = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("انتخاب هنرجو آزاد است و نیازی به رمز یا PIN.", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
 }
