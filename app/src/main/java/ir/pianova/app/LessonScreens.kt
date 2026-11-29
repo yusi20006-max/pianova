@@ -3,6 +3,7 @@ package ir.pianova.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -512,7 +514,7 @@ fun LessonPlayerScreen(
     val keyboardCount = ((targetNotes.maxOrNull() ?: keyboardStart) - keyboardStart + 1)
         .coerceAtLeast(12).coerceAtMost(24)
     val progress = (stepIndex + 1).toFloat() / entries.size.coerceAtLeast(1)
-    val canAdvance = !playable || evaluation.isComplete
+    val canAdvance = progressLoaded && (!playable || evaluation.isComplete)
     val requiredSkillIds = entries.mapNotNull { it.step.skillId }.toSet()
     val masteredSkillIds = remember(lesson.id, masteryRefresh, requiredSkillIds) {
         lesson.masteryCriteria?.let { criteria ->
@@ -521,10 +523,15 @@ fun LessonPlayerScreen(
     }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Column(
-            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val compactLayout = maxHeight < 640.dp || LocalDensity.current.fontScale > 1.2f
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .then(if (compactLayout) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -551,7 +558,7 @@ fun LessonPlayerScreen(
             }
 
             Card(
-                modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
+                modifier = if (compactLayout) Modifier.fillMaxWidth() else Modifier.weight(1f, fill = false).fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = PianovaWhite),
                 border = androidx.compose.foundation.BorderStroke(1.dp, PianovaBorder)
@@ -733,7 +740,7 @@ fun LessonPlayerScreen(
                     },
                     highlightedNotes = targetNotes.toSet(),
                     noteCount = keyboardCount,
-                    modifier = Modifier.fillMaxWidth().height(150.dp)
+                    modifier = Modifier.fillMaxWidth().height(if (compactLayout) 112.dp else 150.dp)
                 )
             }
 
@@ -781,6 +788,7 @@ fun LessonPlayerScreen(
                 ) {
                     Text(if (stepIndex == entries.lastIndex) "اتمام درس" else "مرحله بعد")
                 }
+            }
             }
         }
     }
