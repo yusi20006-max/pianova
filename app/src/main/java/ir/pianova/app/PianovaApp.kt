@@ -756,13 +756,15 @@ private fun SettingsScreen(
         Text("صدای فعلی: ${(volume * 100).toInt()}٪", color = PianovaGreen)
         StatusCard("ساز", "Classic Grand · صدای فعلی")
         Text("کلاویه و نمایش", style = MaterialTheme.typography.titleMedium, color = PianovaInk, fontWeight = FontWeight.Bold)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("فارسی", "Latin", "بدون نام").forEachIndexed { index, label ->
-                FilterChip(
-                    selected = labelMode == index,
-                    onClick = { labelMode = index; onPracticePreferencesChanged(volume, labelMode, firstMidi) },
-                    label = { Text(label) }
-                )
+        listOf("فارسی", "Latin", "بدون نام").mapIndexed { index, label -> index to label }.chunked(2).forEach { options ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { (index, label) ->
+                    FilterChip(
+                        selected = labelMode == index,
+                        onClick = { labelMode = index; onPracticePreferencesChanged(volume, labelMode, firstMidi) },
+                        label = { Text(label) }
+                    )
+                }
             }
         }
         Text("محدوده کلاویه: ${firstMidi} تا ${(firstMidi + 23).coerceAtMost(108)} MIDI", color = PianovaMuted)
@@ -781,9 +783,9 @@ private fun SettingsScreen(
         TextButton(onClick = onBluetoothAudioSettings) { Text("تنظیم Bluetooth Audio در Android") }
         Text("MIDI و اتصال پیانو", style = MaterialTheme.typography.titleMedium, color = PianovaInk, fontWeight = FontWeight.Bold)
         Text(if (midiDevices.any { it.connected }) "وضعیت: متصل" else "وضعیت: قطع", color = if (midiDevices.any { it.connected }) PianovaGreen else PianovaMuted)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { onMidiDeviceSelected(null) }) { Text("انتخاب خودکار") }
-            TextButton(onClick = onMidiRefresh) { Text("جستجوی دوباره") }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = { onMidiDeviceSelected(null) }, modifier = Modifier.fillMaxWidth()) { Text("انتخاب خودکار") }
+            TextButton(onClick = onMidiRefresh, modifier = Modifier.fillMaxWidth()) { Text("جستجوی دوباره") }
         }
         if (midiDevices.isEmpty()) {
             EmptyState("دستگاه MIDI پیدا نشد", "پیانو را از طریق USB یا Bluetooth MIDI متصل کنید و جستجوی دوباره را بزنید.")
