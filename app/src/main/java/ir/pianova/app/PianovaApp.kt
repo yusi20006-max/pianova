@@ -321,9 +321,13 @@ private fun LearnerWorkspace(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
                     Text(learner.avatarRef ?: "🎹", style = MaterialTheme.typography.titleLarge)
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(learner.displayName, color = PianovaInk, fontWeight = FontWeight.SemiBold)
                         Text(audienceLabel(learner.audience), color = PianovaMuted, style = MaterialTheme.typography.labelSmall)
                     }
