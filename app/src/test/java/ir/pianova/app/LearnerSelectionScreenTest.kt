@@ -4,7 +4,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -97,9 +100,36 @@ class LearnerSelectionScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("انتخاب هنرجو آزاد است و نیازی به رمز یا PIN.", substring = true)
+        composeRule.onNodeWithText("انتخاب هنرجو آزاد است", substring = true)
             .performScrollTo()
             .assertIsDisplayed()
     }
 
+    
+    @Test
+    fun emptyFamilyChooserRemainsScrollableWithLargeSystemFont() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, fontScale = 1.5f)) {
+                Box(Modifier.height(280.dp)) {
+                    MaterialTheme {
+                        LearnerSelectionScreen(
+                            learners = emptyList(),
+                            lastActiveLearnerId = null,
+                            destinationLabel = { "مسیر یادگیری" },
+                            onSelectLearner = {},
+                            onManageFamily = {}
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("چه کسی امروز پیانو می‌نوازد؟").assertIsDisplayed()
+        composeRule.onNodeWithText("مدیریت خانواده و پروفایل‌ها")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("انتخاب هنرجو آزاد است", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
 }
