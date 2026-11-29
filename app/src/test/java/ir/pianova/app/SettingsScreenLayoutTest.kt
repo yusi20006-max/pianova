@@ -55,4 +55,31 @@ class SettingsScreenLayoutTest {
             .performScrollTo()
             .assertIsDisplayed()
     }
+    @Test
+    fun settingsRemainScrollableInLandscapeHeight() {
+        composeRule.setContent {
+            Box(Modifier.width(640.dp).height(320.dp)) {
+                MaterialTheme {
+                    SettingsScreen(
+                        onAboutClick = {},
+                        onBackupClick = {},
+                        midiDevices = emptyList(),
+                        onMidiRefresh = {},
+                        onMidiDeviceSelected = {},
+                        audioOutputRouteStatus = "داخلی",
+                        onBluetoothAudioSettings = {},
+                        initialVolume = 0.7f,
+                        initialLabelMode = 0,
+                        initialFirstMidi = 60,
+                        onPracticePreferencesChanged = { _, _, _ -> }
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("تنظیمات").assertIsDisplayed()
+        composeRule.onNodeWithText("درباره Pianova و نسخه نصب‌شده")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
 }
