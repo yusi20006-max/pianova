@@ -67,7 +67,13 @@ fun LearningPathScreen(learner: LearnerProfile) {
                 containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(path.title, color = PianovaInk, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            path.title,
+                            modifier = Modifier.weight(1f),
+                            color = PianovaInk,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
                         if (recommended) Text("پیشنهادی", color = PianovaGreen, style = MaterialTheme.typography.labelSmall)
                     }
                     Text(path.description, color = PianovaMuted)
@@ -86,7 +92,7 @@ fun LearningPathScreen(learner: LearnerProfile) {
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(level.title, color = PianovaInk, fontWeight = FontWeight.Bold)
+                        Text(level.title, modifier = Modifier.weight(1f), color = PianovaInk, fontWeight = FontWeight.Bold)
                         if (selected) Text("سطح فعلی", color = PianovaGreen, style = MaterialTheme.typography.labelSmall)
                     }
                     Text(level.objective, color = PianovaMuted)
