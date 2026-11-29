@@ -148,13 +148,17 @@ fun LessonListScreen(
                         Text("مسیر یادگیری من", style = MaterialTheme.typography.headlineSmall, color = PianovaInk, fontWeight = FontWeight.Bold)
                         Text("درس‌ها را فصل‌به‌فصل پیش ببر و هر نت را با پیانو تجربه کن.", color = PianovaMuted, style = MaterialTheme.typography.bodyMedium)
                         Text("محتوای آموزشی برای:", style = MaterialTheme.typography.labelLarge, color = PianovaMuted)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (audience == LessonAudience.CHILDREN) Button(onClick = { onAudienceChange(LessonAudience.CHILDREN) }) { Text("کودکان") }
-                            else TextButton(onClick = { onAudienceChange(LessonAudience.CHILDREN) }) { Text("کودکان") }
-                            if (audience == LessonAudience.TEENS) Button(onClick = { onAudienceChange(LessonAudience.TEENS) }) { Text("نوجوانان") }
-                            else TextButton(onClick = { onAudienceChange(LessonAudience.TEENS) }) { Text("نوجوانان") }
-                            if (audience == LessonAudience.ADULTS) Button(onClick = { onAudienceChange(LessonAudience.ADULTS) }) { Text("بزرگسالان") }
-                            else TextButton(onClick = { onAudienceChange(LessonAudience.ADULTS) }) { Text("بزرگسالان") }
+                        listOf(
+                            LessonAudience.CHILDREN to "کودکان",
+                            LessonAudience.TEENS to "نوجوانان",
+                            LessonAudience.ADULTS to "بزرگسالان"
+                        ).chunked(2).forEach { audienceOptions ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                audienceOptions.forEach { (option, label) ->
+                                    if (audience == option) Button(onClick = { onAudienceChange(option) }) { Text(label) }
+                                    else TextButton(onClick = { onAudienceChange(option) }) { Text(label) }
+                                }
+                            }
                         }
                     }
                 }
