@@ -885,7 +885,12 @@ private fun StatusCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (planned) PianovaMuted else PianovaInk)
+            Text(
+                title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (planned) PianovaMuted else PianovaInk
+            )
             Text(status, style = MaterialTheme.typography.labelSmall, color = PianovaGreen)
         }
     }
