@@ -49,4 +49,23 @@ class HomeScreenLayoutTest {
             .performScrollTo()
             .assertIsDisplayed()
     }
+    @Test
+    fun dashboardRemainsScrollableInLandscapeHeight() {
+        composeRule.setContent {
+            Box(Modifier.width(640.dp).height(320.dp)) {
+                MaterialTheme {
+                    HomeScreen(
+                        onContinue = {},
+                        onPractice = {},
+                        onLibrary = {},
+                        onProgress = {},
+                        onLearningPaths = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("از همین‌جا شروع کن").assertIsDisplayed()
+        composeRule.onNodeWithText("پیشرفت من").performScrollTo().assertIsDisplayed()
+    }
 }
