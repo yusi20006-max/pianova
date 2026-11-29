@@ -44,6 +44,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -255,7 +257,7 @@ fun PianoScreen(
                             onLearnerPreferenceChanged(volume, labelMode, firstMidi)
                         },
                         enabled = firstMidi < 84,
-                        modifier = Modifier.size(width = 42.dp, height = 38.dp),
+                        modifier = Modifier.size(width = 48.dp, height = 48.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                     ) { Text("+", fontSize = 18.sp) }
                     Button(
@@ -324,6 +326,7 @@ fun PianoPlayableKeys(
 
     Canvas(
         modifier = modifier
+            .semantics { contentDescription = "صفحه‌کلید پیانو، محدوده ${midiLabel(firstMidi, 1)} تا ${midiLabel((firstMidi + currentCount - 1).coerceAtMost(108), 1)}" }
             .background(Color(0xFF172635), RoundedCornerShape(10.dp))
             .padding(3.dp)
             .pointerInput(enabled, firstMidi, noteCount, hapticEnabled) {
@@ -469,6 +472,7 @@ private fun PianoRangeOverview(
 ) {
     Canvas(
         modifier = modifier
+            .semantics { contentDescription = "نمای کلی ۸۸ کلاویه؛ لمس برای انتخاب محدودهٔ صفحه‌کلید" }
             .background(Color(0xFF172635), RoundedCornerShape(7.dp))
             .pointerInput(Unit) {
                 awaitPointerEventScope {
