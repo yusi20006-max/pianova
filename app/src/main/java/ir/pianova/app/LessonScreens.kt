@@ -92,6 +92,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -281,6 +282,7 @@ fun LessonPlayerScreen(
     var stepIndex by remember(lesson.id, startChapterId) { mutableIntStateOf(startIndex) }
     var retryAttempt by remember(lesson.id, startChapterId) { mutableIntStateOf(0) }
     var completedStepIds by remember(lesson.id, startChapterId) { mutableStateOf(emptySet<String>()) }
+    var progressLoaded by remember(learnerId, lesson.id, startChapterId) { mutableStateOf(false) }
     var showCompleteDialog by remember(lesson.id, startChapterId) { mutableStateOf(false) }
     var masteryRefresh by remember(lesson.id) { mutableIntStateOf(0) }
 
@@ -378,21 +380,34 @@ fun LessonPlayerScreen(
     }
     val answerHintEvidence = remember(lesson.id, step.id, retryAttempt) { MutableStateFlow(answerRevealingHintUsed) }
 
-    LaunchedEffect(lesson.id, step.id) {
+    LaunchedEffect(learnerId, lesson.id, startChapterId, entries) {
+        val existing = withContext(Dispatchers.IO) {
+            progressRepository.observeLesson(learnerId, lesson.id).first()
+        }
+        val savedIds = existing?.completedStepIdsJson?.let { raw ->
+            runCatching { Json.decodeFromString(ListSerializer(String.serializer()), raw) }
+                .getOrDefault(emptyList())
+        }.orEmpty()
+        completedStepIds = savedIds.toSet()
+        val savedStepIndex = if (existing?.isCompleted == true) -1 else {
+            entries.indexOfFirst { it.step.id == existing?.currentStepId && it.chapterId == startChapterId }
+        }
+        stepIndex = savedStepIndex.takeIf { it >= 0 } ?: startIndex
+        progressLoaded = true
+    }
+
+    LaunchedEffect(lesson.id, step.id, progressLoaded) {
+        if (!progressLoaded) return@LaunchedEffect
         ProgressPersistenceScope.scope.launch {
             val existing = progressRepository.observeLesson(learnerId, lesson.id).first()
             if (existing?.isCompleted != true) {
-                val savedIds = existing?.completedStepIdsJson?.let { raw ->
-                    runCatching { Json.decodeFromString(ListSerializer(String.serializer()), raw) }
-                        .getOrDefault(emptyList())
-                }.orEmpty()
                 val now = System.currentTimeMillis()
                 progressRepository.saveLessonProgress(
                     ir.pianova.app.core.database.LessonProgressEntity(
                         progressId = existing?.progressId ?: UUID.randomUUID().toString(),
                         learnerId = learnerId,
                         lessonId = lesson.id,
-                        completedStepIdsJson = Json.encodeToString(ListSerializer(String.serializer()), savedIds.distinct().sorted()),
+                        completedStepIdsJson = Json.encodeToString(ListSerializer(String.serializer()), completedStepIds.distinct().sorted()),
                         isCompleted = false,
                         lastAccessedAtEpochMillis = now,
                         completedAtEpochMillis = null,
@@ -782,7 +797,7 @@ fun LessonPlayerScreen(
             },
             dismissButton = {
                 TextButton(onClick = {
-                    stepIndex = 0
+                    stepIndex = startIndex
                     retryAttempt++
                     completedStepIds = emptySet()
                     showCompleteDialog = false
