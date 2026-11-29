@@ -53,8 +53,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -539,7 +537,6 @@ private fun PianoRangeOverview(
         modifier = modifier
             .semantics {
                 contentDescription = "نمای کلی ۸۸ کلاویه؛ لمس برای انتخاب محدودهٔ صفحه‌کلید"
-                role = Role.Slider
                 progressBarRangeInfo = ProgressBarRangeInfo(firstMidi.toFloat(), 21f..84f, steps = 62)
                 setProgress { selected ->
                     onSelect(selected.roundToInt().coerceIn(21, 84))
