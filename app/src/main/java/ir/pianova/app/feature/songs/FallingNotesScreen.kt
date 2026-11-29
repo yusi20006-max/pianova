@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
@@ -286,26 +289,31 @@ private fun FallingNotesSession(
 
     val range = keyRange
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Column(
-            modifier = Modifier.fillMaxSize().background(FallingBackground).padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val compactLayout = maxHeight < 640.dp || LocalDensity.current.fontScale > 1.2f
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .background(FallingBackground)
+                    .then(if (compactLayout) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(song.title, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("${song.composer} · ${song.tempo} BPM", color = Color(0xFF9FB3C1), style = MaterialTheme.typography.bodySmall)
                 }
                 TextButton(onClick = onExit) { Text("بازگشت", color = Color(0xFF7DD3FC)) }
             }
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 listOf(
                     FallingNotesHand.RIGHT to "دست راست",
@@ -354,7 +362,8 @@ private fun FallingNotesSession(
             if (range != null) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Canvas(
-                        modifier = Modifier.fillMaxWidth().weight(1f)
+                        modifier = Modifier.fillMaxWidth()
+                            .then(if (compactLayout) Modifier.height(160.dp) else Modifier.weight(1f))
                             .background(Color(0xFF172635), RoundedCornerShape(10.dp))
                             .padding(3.dp)
                     ) {
@@ -439,6 +448,7 @@ private fun FallingNotesSession(
             }
             if (isSaving) Text("در حال ذخیره نتیجه…", color = Color(0xFF9FB3C1), style = MaterialTheme.typography.labelSmall)
             if (isSaved) Text("پیشرفت این قطعه ذخیره شد.", color = Color(0xFF86EFAC), style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }
