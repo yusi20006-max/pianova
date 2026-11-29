@@ -203,7 +203,7 @@ fun PianoScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text("پیانوا", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(status, color = Color(0xFF9FB3C1), fontSize = 10.sp, maxLines = 1)
+                    Text(status, color = Color(0xFF9FB3C1), fontSize = 10.sp, maxLines = 2)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     TextButton(onClick = {
@@ -239,7 +239,7 @@ fun PianoScreen(
                     },
                     enabled = running,
                     valueRange = 0.05f..1f,
-                    modifier = Modifier.weight(1f).height(28.dp)
+                    modifier = Modifier.weight(1f).height(48.dp)
                 )
                 Text("محدوده: ${midiLabel(firstMidi, 1)} تا ${midiLabel((firstMidi + 23).coerceAtMost(108), 1)}", color = Color.White, fontSize = 11.sp)
             }
@@ -266,7 +266,7 @@ fun PianoScreen(
                             onLearnerPreferenceChanged(volume, labelMode, firstMidi)
                         },
                         enabled = firstMidi > 21,
-                        modifier = Modifier.size(width = 42.dp, height = 38.dp),
+                        modifier = Modifier.size(width = 48.dp, height = 48.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                     ) { Text("−", fontSize = 18.sp) }
                 }
@@ -295,7 +295,7 @@ fun PianoScreen(
                             firstMidi = it
                             onLearnerPreferenceChanged(volume, labelMode, firstMidi)
                         },
-                        modifier = Modifier.fillMaxWidth().height(38.dp)
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
                     )
                 }
             }
