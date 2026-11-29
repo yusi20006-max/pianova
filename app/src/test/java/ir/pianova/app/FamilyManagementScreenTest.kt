@@ -110,9 +110,9 @@ class FamilyManagementScreenTest {
                 }
             }
         }
-        composeRule.onNodeWithText("کودک").assertIsDisplayed()
-        composeRule.onNodeWithText("نوجوان").assertIsDisplayed()
-        composeRule.onNodeWithText("بزرگسال").assertIsDisplayed()
+        composeRule.onNodeWithText("کودک").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("نوجوان").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("بزرگسال").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("🎹").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("🎼").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("🎵").performScrollTo().assertIsDisplayed()
