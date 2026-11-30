@@ -79,7 +79,8 @@ fun FallingNotesScreen(
     onNoteOn: (Int, Float) -> Boolean,
     onNoteOff: (Int) -> Unit,
     pianoInput: PianoInput,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onHome: () -> Unit
 ) {
     val context = LocalContext.current
     val database = remember(context) { PianovaDatabase.getInstance(context) }
@@ -312,7 +313,10 @@ private fun FallingNotesSession(
                     Text(song.title, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("${song.composer} · ${song.tempo} BPM", color = Color(0xFF9FB3C1), style = MaterialTheme.typography.bodySmall)
                 }
-                TextButton(onClick = onExit) { Text("بازگشت", color = Color(0xFF7DD3FC)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = onHome) { Text("خانه", color = Color(0xFF7DD3FC)) }
+                    TextButton(onClick = onExit) { Text("بازگشت", color = Color(0xFF7DD3FC)) }
+                }
             }
 
             FlowRow(

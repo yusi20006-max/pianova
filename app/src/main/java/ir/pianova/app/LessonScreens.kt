@@ -222,7 +222,8 @@ fun LessonPlayerScreen(
     onNoteOn: (Int, Float) -> Boolean,
     onNoteOff: (Int) -> Unit,
     onPlayReferenceNotes: (List<Int>, Long) -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onHome: () -> Unit
 ) {
     val context = LocalContext.current
     val practiceScope = rememberCoroutineScope()
@@ -545,7 +546,10 @@ fun LessonPlayerScreen(
                     Text(lesson.titleFor(audience), style = MaterialTheme.typography.titleLarge, color = PianovaInk, fontWeight = FontWeight.Bold)
                     Text(entry.chapterTitle, style = MaterialTheme.typography.bodySmall, color = PianovaMuted)
                 }
-                TextButton(onClick = onExit) { Text("خروج از درس") }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = onHome) { Text("خانه") }
+                    TextButton(onClick = onExit) { Text("خروج از درس") }
+                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {

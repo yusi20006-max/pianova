@@ -11,9 +11,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.junit.Rule
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,6 +42,8 @@ class SettingsScreenLayoutTest {
                             initialVolume = 0.7f,
                             initialLabelMode = 0,
                             initialFirstMidi = 60,
+                            initialFontScaleMultiplier = 1f,
+                            onFontScaleChanged = {},
                             onPracticePreferencesChanged = { _, _, _ -> }
                         )
                     }
@@ -54,6 +58,32 @@ class SettingsScreenLayoutTest {
         composeRule.onNodeWithText("درباره Pianova و نسخه نصب‌شده")
             .performScrollTo()
             .assertIsDisplayed()
+    }
+    @Test
+    fun fontScaleSettingIsVisibleAndSelectable() {
+        var selectedScale = 1f
+        composeRule.setContent {
+            MaterialTheme {
+                SettingsScreen(
+                    onAboutClick = {},
+                    onBackupClick = {},
+                    midiDevices = emptyList(),
+                    onMidiRefresh = {},
+                    onMidiDeviceSelected = {},
+                    audioOutputRouteStatus = "داخلی",
+                    onBluetoothAudioSettings = {},
+                    initialVolume = 0.7f,
+                    initialLabelMode = 0,
+                    initialFirstMidi = 60,
+                    initialFontScaleMultiplier = selectedScale,
+                    onFontScaleChanged = { selectedScale = it },
+                    onPracticePreferencesChanged = { _, _, _ -> }
+                )
+            }
+        }
+        composeRule.onNodeWithText("اندازه متن برنامه").assertIsDisplayed()
+        composeRule.onNodeWithText("بزرگ").performClick()
+        composeRule.runOnIdle { assertEquals(1.15f, selectedScale, 0.001f) }
     }
     @Test
     fun settingsRemainScrollableInLandscapeHeight() {
@@ -71,6 +101,8 @@ class SettingsScreenLayoutTest {
                         initialVolume = 0.7f,
                         initialLabelMode = 0,
                         initialFirstMidi = 60,
+                        initialFontScaleMultiplier = 1f,
+                        onFontScaleChanged = {},
                         onPracticePreferencesChanged = { _, _, _ -> }
                     )
                 }

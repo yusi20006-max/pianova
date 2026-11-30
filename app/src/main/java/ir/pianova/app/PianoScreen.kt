@@ -109,7 +109,8 @@ fun PianoScreen(
     onNoteOn: (Int, Float) -> Boolean,
     onNoteOff: (Int) -> Unit,
     onSustain: (Boolean) -> Unit,
-    onVolume: (Float) -> Unit
+    onVolume: (Float) -> Unit,
+    onHome: () -> Unit
 ) {
     var firstMidi by remember(learnerId) { mutableStateOf(initialFirstMidi) }
     var sustain by remember(learnerId) { mutableStateOf(false) }
@@ -223,6 +224,7 @@ fun PianoScreen(
                         Text("پیانوا", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text(status, color = Color(0xFF9FB3C1), fontSize = 10.sp, maxLines = 2)
                     }
+                    TextButton(onClick = onHome) { Text("خانه", color = Color(0xFF7DD3FC)) }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),

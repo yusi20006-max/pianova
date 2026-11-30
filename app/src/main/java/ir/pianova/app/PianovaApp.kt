@@ -36,6 +36,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.testTag
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -287,12 +290,24 @@ private fun LearnerWorkspace(
     val entry by navController.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: "home"
     val startDestination = remember(learner.learnerId) { sessionStore.destinationFor(learner.learnerId) }
+    val uiPreferences = remember(context) { context.getSharedPreferences("pianova_ui", 0) }
+    var fontScaleMultiplier by remember(learner.learnerId) {
+        mutableStateOf(uiPreferences.getFloat("font_scale_multiplier", 1f).coerceIn(1f, 1.3f))
+    }
+    val navigateHome = {
+        navController.navigate("home") {
+            popUpTo(navController.graph.id) { inclusive = false; saveState = false }
+            launchSingleTop = true
+            restoreState = false
+        }
+    }
 
     LaunchedEffect(route, learner.learnerId) {
         sessionStore.saveDestination(learner.learnerId, route)
         onPianoVisibilityChanged(route == "practice" || route.startsWith("falling-notes"))
     }
 
+    CompositionLocalProvider(LocalDensity provides LocalDensity.current.let { Density(it.density, it.fontScale * fontScaleMultiplier) }) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
@@ -302,10 +317,12 @@ private fun LearnerWorkspace(
                         NavigationBarItem(
                             selected = if (tab.route == "more") route in setOf("more", "progress", "settings", "family", "paths", "family-reports", "family-backup") else route == tab.route,
                             onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
+                                if (tab.route == "home") navigateHome() else {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
                                 }
                             },
                             icon = { Icon(tab.icon, contentDescription = tab.label) },
@@ -317,7 +334,8 @@ private fun LearnerWorkspace(
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Row(
+            if (route != "practice" && !route.startsWith("falling-notes")) {
+Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -342,6 +360,8 @@ private fun LearnerWorkspace(
                     TextButton(onClick = onChangeLearner) { Text("تغییر هنرجو") }
                 }
             }
+            }
+
             NavHost(
                 navController = navController,
                 startDestination = startDestination,
@@ -397,7 +417,8 @@ private fun LearnerWorkspace(
                             onNoteOn = onNoteOn,
                             onNoteOff = onNoteOff,
                             onPlayReferenceNotes = onPlayReferenceNotes,
-                            onExit = { navController.popBackStack() }
+                            onExit = { navController.popBackStack() },
+                            onHome = navigateHome
                         )
                     }
                 }
@@ -420,7 +441,8 @@ private fun LearnerWorkspace(
                         onNoteOn = onNoteOn,
                         onNoteOff = onNoteOff,
                         onSustain = onSustain,
-                        onVolume = onVolume
+                        onVolume = onVolume,
+                        onHome = navigateHome
                     )
                 }
                 composable("paths") { LearningPathScreen(learner) }
@@ -439,7 +461,8 @@ private fun LearnerWorkspace(
                         onNoteOn = onNoteOn,
                         onNoteOff = onNoteOff,
                         pianoInput = pianoInput,
-                        onExit = { navController.popBackStack() }
+                        onExit = { navController.popBackStack() },
+                        onHome = navigateHome
                     )
                 }
                 composable("more") { MoreScreen(navController, onAboutClick = { showAboutDialog = true }) }
@@ -456,6 +479,11 @@ private fun LearnerWorkspace(
                         initialVolume = sessionStore.volumeFor(learner.learnerId),
                         initialLabelMode = sessionStore.labelModeFor(learner.learnerId),
                         initialFirstMidi = sessionStore.firstMidiFor(learner.learnerId),
+                        initialFontScaleMultiplier = fontScaleMultiplier,
+                        onFontScaleChanged = { multiplier ->
+                            fontScaleMultiplier = multiplier
+                            uiPreferences.edit().putFloat("font_scale_multiplier", multiplier).apply()
+                        },
                         onPracticePreferencesChanged = { volume, labelMode, firstMidi ->
                             sessionStore.saveVolume(learner.learnerId, volume)
                             sessionStore.saveLabelMode(learner.learnerId, labelMode)
@@ -491,6 +519,7 @@ private fun LearnerWorkspace(
         }
     }
     if (showAboutDialog) AboutDialog(onDismiss = { showAboutDialog = false })
+    }
 }
 
 private fun defaultLessonAudience(audience: LearnerAudience): LessonAudience = when (audience) {
@@ -743,6 +772,8 @@ internal fun SettingsScreen(
     initialVolume: Float,
     initialLabelMode: Int,
     initialFirstMidi: Int,
+    initialFontScaleMultiplier: Float,
+    onFontScaleChanged: (Float) -> Unit,
     onPracticePreferencesChanged: (Float, Int, Int) -> Unit
 ) {
     val context = LocalContext.current
@@ -753,6 +784,17 @@ internal fun SettingsScreen(
     var hapticEnabled by remember { mutableStateOf(preferences.getBoolean("haptic_enabled", true)) }
     PageColumn(scrollable = true) {
         PageTitle("تنظیمات", "تنظیم تجربه یادگیری و صدای پیانو")
+        Text("اندازه متن برنامه", style = MaterialTheme.typography.titleMedium, color = PianovaInk, fontWeight = FontWeight.Bold)
+        Text("این تنظیم، اندازه متن Pianova را بدون تغییر اندازه کلیدهای پیانو تنظیم می‌کند.", color = PianovaMuted)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(1f to "عادی", 1.15f to "بزرگ", 1.3f to "خیلی بزرگ").forEach { (multiplier, label) ->
+                FilterChip(
+                    selected = kotlin.math.abs(initialFontScaleMultiplier - multiplier) < 0.01f,
+                    onClick = { onFontScaleChanged(multiplier) },
+                    label = { Text(label) }
+                )
+            }
+        }
         Text("صدا", style = MaterialTheme.typography.titleMedium, color = PianovaInk, fontWeight = FontWeight.Bold)
         Text("بلندی خروجی", color = PianovaMuted)
         Slider(value = volume, onValueChange = { volume = it }, valueRange = 0.05f..1f, onValueChangeFinished = {
@@ -856,7 +898,12 @@ private fun MoreScreen(navController: NavHostController, onAboutClick: () -> Uni
             }
             items(entries) { entry ->
                 StatusCard(entry.title, entry.status, planned = entry.future, onClick = {
-                    entry.route?.let { navController.navigate(it) { launchSingleTop = true } }
+                    entry.route?.let { route ->
+                    navController.navigate(route) {
+                        popUpTo(navController.graph.id) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
                 })
             }
         }
