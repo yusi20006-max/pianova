@@ -126,7 +126,8 @@ fun FallingNotesScreen(
             onNoteOn = onNoteOn,
             onNoteOff = onNoteOff,
             pianoInput = pianoInput,
-            onExit = onExit
+            onExit = onExit,
+            onHome = onHome
         )
     }
 }
@@ -144,7 +145,8 @@ private fun FallingNotesSession(
     onNoteOn: (Int, Float) -> Boolean,
     onNoteOff: (Int) -> Unit,
     pianoInput: PianoInput,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onHome: () -> Unit
 ) {
     var selectedHand by remember(song.id) { mutableStateOf(FallingNotesHand.BOTH) }
     var tempoPercent by remember(song.id) { mutableFloatStateOf(100f) }
