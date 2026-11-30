@@ -43,4 +43,18 @@ class LessonProgressTest {
         assertEquals(listOf(60), entries.previewNotesAt(1))
         assertEquals(listOf(60), entries[2].step.targetMidiNotes())
     }
+    @Test
+    fun resumeIndexRestoresSavedStepOnlyInSelectedChapterAndForIncompleteLessons() {
+        val entries = listOf(
+            LessonStepEntry("one", "فصل اول", LessonStep.Explanation("intro", "معرفی", "متن"), 0),
+            LessonStepEntry("one", "فصل اول", LessonStep.PlayNote("play-1", "بنواز", 60), 1),
+            LessonStepEntry("two", "فصل دوم", LessonStep.PlayNote("play-2", "بنواز", 62), 2)
+        )
+
+        assertEquals(1, resolveLessonResumeIndex(entries, "one", "play-1", false, 0))
+        assertEquals(0, resolveLessonResumeIndex(entries, "one", "play-2", false, 0))
+        assertEquals(0, resolveLessonResumeIndex(entries, "one", "play-1", true, 0))
+        assertEquals(0, resolveLessonResumeIndex(entries, "one", null, false, 0))
+    }
+
 }

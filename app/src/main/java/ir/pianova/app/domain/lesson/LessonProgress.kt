@@ -37,3 +37,16 @@ fun List<LessonStepEntry>.previewNotesAt(index: Int): List<Int> =
     drop(index).firstNotNullOfOrNull { entry ->
         entry.step.targetMidiNotes().takeIf { it.isNotEmpty() }
     }.orEmpty()
+
+/** Resolves a saved step only within the chapter the learner opened. */
+fun resolveLessonResumeIndex(
+    entries: List<LessonStepEntry>,
+    chapterId: String,
+    currentStepId: String?,
+    lessonCompleted: Boolean,
+    startIndex: Int
+): Int {
+    if (lessonCompleted || currentStepId.isNullOrBlank()) return startIndex
+    return entries.indexOfFirst { it.step.id == currentStepId && it.chapterId == chapterId }
+        .takeIf { it >= 0 } ?: startIndex
+}

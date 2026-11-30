@@ -185,8 +185,11 @@ private fun LearnerReportCard(report: FamilyLearnerReport, onOpen: () -> Unit) {
                     Text(report.learner.displayName, color = PianovaInk, fontWeight = FontWeight.Bold)
                     Text(audienceLabel(report.learner.audience), color = PianovaMuted, style = MaterialTheme.typography.bodySmall)
                 }
-                TextButton(onClick = onOpen) { Text("مشاهده گزارش ${report.learner.displayName}") }
             }
+            TextButton(
+                onClick = onOpen,
+                modifier = Modifier.align(Alignment.End)
+            ) { Text("مشاهده گزارش ${report.learner.displayName}") }
             Text(
                 "تمرین فعال: ${formatPracticeTime(report.progress.practiceMillis)} · ${report.progress.sessionCount} جلسه",
                 color = PianovaInk,

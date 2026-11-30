@@ -180,13 +180,15 @@ fun FamilyManagementScreen(
                         isError = errorMessage != null
                     )
                     Text("گروه سنی", color = PianovaInk, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(LearnerAudience.CHILD, LearnerAudience.TEEN, LearnerAudience.ADULT).forEach { option ->
-                            FilterChip(
-                                selected = audience == option,
-                                onClick = { audience = option },
-                                label = { Text(audienceLabel(option)) }
-                            )
+                    listOf(LearnerAudience.CHILD, LearnerAudience.TEEN, LearnerAudience.ADULT).chunked(2).forEach { options ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            options.forEach { option ->
+                                FilterChip(
+                                    selected = audience == option,
+                                    onClick = { audience = option },
+                                    label = { Text(audienceLabel(option)) }
+                                )
+                            }
                         }
                     }
                     Text("سطح شروع", color = PianovaInk, fontWeight = FontWeight.SemiBold)
@@ -204,13 +206,15 @@ fun FamilyManagementScreen(
                         }
                     }
                     Text("تصویر پروفایل", color = PianovaInk, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("🎹", "🎼", "🎵", "🌟", "🎧").forEach { option ->
-                            FilterChip(
-                                selected = avatar == option,
-                                onClick = { avatar = option },
-                                label = { Text(option, style = MaterialTheme.typography.titleMedium) }
-                            )
+                    listOf("🎹", "🎼", "🎵", "🌟", "🎧").chunked(3).forEach { options ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            options.forEach { option ->
+                                FilterChip(
+                                    selected = avatar == option,
+                                    onClick = { avatar = option },
+                                    label = { Text(option, style = MaterialTheme.typography.titleMedium) }
+                                )
+                            }
                         }
                     }
                     OutlinedTextField(

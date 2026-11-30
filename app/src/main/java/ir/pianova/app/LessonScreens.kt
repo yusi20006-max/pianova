@@ -3,6 +3,7 @@ package ir.pianova.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -77,6 +79,7 @@ import ir.pianova.app.domain.evaluation.EvaluationStatus
 import ir.pianova.app.domain.lesson.flattenedSteps
 import ir.pianova.app.domain.lesson.SkillAttempt
 import ir.pianova.app.domain.lesson.previewNotesAt
+import ir.pianova.app.domain.lesson.resolveLessonResumeIndex
 import ir.pianova.app.domain.lesson.targetMidiNotes
 import ir.pianova.app.domain.model.Lesson
 import ir.pianova.app.domain.model.LessonAudience
@@ -92,6 +95,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -148,13 +152,17 @@ fun LessonListScreen(
                         Text("مسیر یادگیری من", style = MaterialTheme.typography.headlineSmall, color = PianovaInk, fontWeight = FontWeight.Bold)
                         Text("درس‌ها را فصل‌به‌فصل پیش ببر و هر نت را با پیانو تجربه کن.", color = PianovaMuted, style = MaterialTheme.typography.bodyMedium)
                         Text("محتوای آموزشی برای:", style = MaterialTheme.typography.labelLarge, color = PianovaMuted)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (audience == LessonAudience.CHILDREN) Button(onClick = { onAudienceChange(LessonAudience.CHILDREN) }) { Text("کودکان") }
-                            else TextButton(onClick = { onAudienceChange(LessonAudience.CHILDREN) }) { Text("کودکان") }
-                            if (audience == LessonAudience.TEENS) Button(onClick = { onAudienceChange(LessonAudience.TEENS) }) { Text("نوجوانان") }
-                            else TextButton(onClick = { onAudienceChange(LessonAudience.TEENS) }) { Text("نوجوانان") }
-                            if (audience == LessonAudience.ADULTS) Button(onClick = { onAudienceChange(LessonAudience.ADULTS) }) { Text("بزرگسالان") }
-                            else TextButton(onClick = { onAudienceChange(LessonAudience.ADULTS) }) { Text("بزرگسالان") }
+                        listOf(
+                            LessonAudience.CHILDREN to "کودکان",
+                            LessonAudience.TEENS to "نوجوانان",
+                            LessonAudience.ADULTS to "بزرگسالان"
+                        ).chunked(2).forEach { audienceOptions ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                audienceOptions.forEach { (option, label) ->
+                                    if (audience == option) Button(onClick = { onAudienceChange(option) }) { Text(label) }
+                                    else TextButton(onClick = { onAudienceChange(option) }) { Text(label) }
+                                }
+                            }
                         }
                     }
                 }
@@ -214,7 +222,8 @@ fun LessonPlayerScreen(
     onNoteOn: (Int, Float) -> Boolean,
     onNoteOff: (Int) -> Unit,
     onPlayReferenceNotes: (List<Int>, Long) -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onHome: () -> Unit
 ) {
     val context = LocalContext.current
     val practiceScope = rememberCoroutineScope()
@@ -277,6 +286,7 @@ fun LessonPlayerScreen(
     var stepIndex by remember(lesson.id, startChapterId) { mutableIntStateOf(startIndex) }
     var retryAttempt by remember(lesson.id, startChapterId) { mutableIntStateOf(0) }
     var completedStepIds by remember(lesson.id, startChapterId) { mutableStateOf(emptySet<String>()) }
+    var progressLoaded by remember(learnerId, lesson.id, startChapterId) { mutableStateOf(false) }
     var showCompleteDialog by remember(lesson.id, startChapterId) { mutableStateOf(false) }
     var masteryRefresh by remember(lesson.id) { mutableIntStateOf(0) }
 
@@ -374,21 +384,37 @@ fun LessonPlayerScreen(
     }
     val answerHintEvidence = remember(lesson.id, step.id, retryAttempt) { MutableStateFlow(answerRevealingHintUsed) }
 
-    LaunchedEffect(lesson.id, step.id) {
+    LaunchedEffect(learnerId, lesson.id, startChapterId, entries) {
+        val existing = withContext(Dispatchers.IO) {
+            progressRepository.observeLesson(learnerId, lesson.id).first()
+        }
+        val savedIds = existing?.completedStepIdsJson?.let { raw ->
+            runCatching { Json.decodeFromString(ListSerializer(String.serializer()), raw) }
+                .getOrDefault(emptyList())
+        }.orEmpty()
+        completedStepIds = savedIds.toSet()
+        stepIndex = resolveLessonResumeIndex(
+            entries = entries,
+            chapterId = startChapterId,
+            currentStepId = existing?.currentStepId,
+            lessonCompleted = existing?.isCompleted == true,
+            startIndex = startIndex
+        )
+        progressLoaded = true
+    }
+
+    LaunchedEffect(lesson.id, step.id, progressLoaded) {
+        if (!progressLoaded) return@LaunchedEffect
         ProgressPersistenceScope.scope.launch {
             val existing = progressRepository.observeLesson(learnerId, lesson.id).first()
             if (existing?.isCompleted != true) {
-                val savedIds = existing?.completedStepIdsJson?.let { raw ->
-                    runCatching { Json.decodeFromString(ListSerializer(String.serializer()), raw) }
-                        .getOrDefault(emptyList())
-                }.orEmpty()
                 val now = System.currentTimeMillis()
                 progressRepository.saveLessonProgress(
                     ir.pianova.app.core.database.LessonProgressEntity(
                         progressId = existing?.progressId ?: UUID.randomUUID().toString(),
                         learnerId = learnerId,
                         lessonId = lesson.id,
-                        completedStepIdsJson = Json.encodeToString(ListSerializer(String.serializer()), savedIds.distinct().sorted()),
+                        completedStepIdsJson = Json.encodeToString(ListSerializer(String.serializer()), completedStepIds.distinct().sorted()),
                         isCompleted = false,
                         lastAccessedAtEpochMillis = now,
                         completedAtEpochMillis = null,
@@ -493,7 +519,7 @@ fun LessonPlayerScreen(
     val keyboardCount = ((targetNotes.maxOrNull() ?: keyboardStart) - keyboardStart + 1)
         .coerceAtLeast(12).coerceAtMost(24)
     val progress = (stepIndex + 1).toFloat() / entries.size.coerceAtLeast(1)
-    val canAdvance = !playable || evaluation.isComplete
+    val canAdvance = progressLoaded && (!playable || evaluation.isComplete)
     val requiredSkillIds = entries.mapNotNull { it.step.skillId }.toSet()
     val masteredSkillIds = remember(lesson.id, masteryRefresh, requiredSkillIds) {
         lesson.masteryCriteria?.let { criteria ->
@@ -502,10 +528,15 @@ fun LessonPlayerScreen(
     }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Column(
-            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val compactLayout = maxHeight < 640.dp || LocalDensity.current.fontScale > 1.2f
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .then(if (compactLayout) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -515,7 +546,10 @@ fun LessonPlayerScreen(
                     Text(lesson.titleFor(audience), style = MaterialTheme.typography.titleLarge, color = PianovaInk, fontWeight = FontWeight.Bold)
                     Text(entry.chapterTitle, style = MaterialTheme.typography.bodySmall, color = PianovaMuted)
                 }
-                TextButton(onClick = onExit) { Text("خروج از درس") }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = onHome) { Text("خانه") }
+                    TextButton(onClick = onExit) { Text("خروج از درس") }
+                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -532,7 +566,7 @@ fun LessonPlayerScreen(
             }
 
             Card(
-                modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
+                modifier = if (compactLayout) Modifier.fillMaxWidth() else Modifier.weight(1f, fill = false).fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = PianovaWhite),
                 border = androidx.compose.foundation.BorderStroke(1.dp, PianovaBorder)
@@ -714,7 +748,7 @@ fun LessonPlayerScreen(
                     },
                     highlightedNotes = targetNotes.toSet(),
                     noteCount = keyboardCount,
-                    modifier = Modifier.fillMaxWidth().height(150.dp)
+                    modifier = Modifier.fillMaxWidth().height(if (compactLayout) 112.dp else 150.dp)
                 )
             }
 
@@ -763,6 +797,7 @@ fun LessonPlayerScreen(
                     Text(if (stepIndex == entries.lastIndex) "اتمام درس" else "مرحله بعد")
                 }
             }
+            }
         }
     }
 
@@ -778,7 +813,7 @@ fun LessonPlayerScreen(
             },
             dismissButton = {
                 TextButton(onClick = {
-                    stepIndex = 0
+                    stepIndex = startIndex
                     retryAttempt++
                     completedStepIds = emptySet()
                     showCompleteDialog = false

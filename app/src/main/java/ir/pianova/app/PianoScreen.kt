@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +46,14 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -63,6 +73,8 @@ import ir.pianova.app.core.database.PracticeSessionEntity
 import ir.pianova.app.data.persistence.ProgressRepository
 import java.util.UUID
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberCoroutineScope
 
 private val PianoWhite = Color(0xFFF1F5F6)
 private val PianoBlack = Color(0xFF10232B)
@@ -97,7 +109,8 @@ fun PianoScreen(
     onNoteOn: (Int, Float) -> Boolean,
     onNoteOff: (Int) -> Unit,
     onSustain: (Boolean) -> Unit,
-    onVolume: (Float) -> Unit
+    onVolume: (Float) -> Unit,
+    onHome: () -> Unit
 ) {
     var firstMidi by remember(learnerId) { mutableStateOf(initialFirstMidi) }
     var sustain by remember(learnerId) { mutableStateOf(false) }
@@ -190,60 +203,92 @@ fun PianoScreen(
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Column(
-            modifier = Modifier.fillMaxSize().background(Color(0xFF0B1422)).padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val compactLayout = maxHeight < 520.dp || LocalDensity.current.fontScale > 1.2f
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .background(Color(0xFF0B1422))
+                    .then(if (compactLayout) Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("پیانوا", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(status, color = Color(0xFF9FB3C1), fontSize = 10.sp, maxLines = 1)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("پیانوا", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(status, color = Color(0xFF9FB3C1), fontSize = 10.sp, maxLines = 2)
+                    }
+                    TextButton(onClick = onHome) { Text("خانه", color = Color(0xFF7DD3FC)) }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    TextButton(onClick = {
-                        labelMode = (labelMode + 1) % 3
-                        onLearnerPreferenceChanged(volume, labelMode, firstMidi)
-                    }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    TextButton(
+                        onClick = {
+                            labelMode = (labelMode + 1) % 3
+                            onLearnerPreferenceChanged(volume, labelMode, firstMidi)
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Text(when (labelMode) { 0 -> "نام فارسی"; 1 -> "Latin"; else -> "بدون نام" }, color = Color(0xFF7DD3FC), fontSize = 11.sp)
                     }
-                    TextButton(onClick = { sustain = !sustain; onSustain(sustain) }, enabled = running) {
+                    TextButton(
+                        onClick = { sustain = !sustain; onSustain(sustain) },
+                        enabled = running,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Text(if (sustain) "پدال روشن" else "پدال خاموش", color = if (sustain) PianoPressed else Color.White, fontSize = 11.sp)
                     }
-                    Button(
-                        onClick = if (running) onStop else onStart,
-                        enabled = ready && !status.contains("در حال بازیابی"),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 5.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF164E63))
-                    ) { Text(if (running) "توقف صدا" else if (status.contains("تلاش دوباره")) "تلاش دوباره" else "شروع صدا", fontSize = 11.sp) }
+                }
+                Button(
+                    onClick = if (running) onStop else onStart,
+                    enabled = ready && !status.contains("در حال بازیابی"),
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF164E63))
+                ) {
+                    Text(if (running) "توقف صدا" else if (status.contains("تلاش دوباره")) "تلاش دوباره" else "شروع صدا", fontSize = 11.sp)
                 }
             }
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text("بلندی", color = Color(0xFFCBD5E1), fontSize = 11.sp)
-                Slider(
-                    value = volume,
-                    onValueChange = {
-                        volume = it
-                        onLearnerPreferenceChanged(volume, labelMode, firstMidi)
-                        if (running) onVolume(it)
-                    },
-                    enabled = running,
-                    valueRange = 0.05f..1f,
-                    modifier = Modifier.weight(1f).height(28.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("بلندی", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                    Slider(
+                        value = volume,
+                        onValueChange = {
+                            volume = it
+                            onLearnerPreferenceChanged(volume, labelMode, firstMidi)
+                            if (running) onVolume(it)
+                        },
+                        enabled = running,
+                        valueRange = 0.05f..1f,
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    )
+                }
+                Text(
+                    "محدوده: ${midiLabel(firstMidi, 1)} تا ${midiLabel((firstMidi + 23).coerceAtMost(108), 1)}",
+                    color = Color.White,
+                    fontSize = 11.sp
                 )
-                Text("محدوده: ${midiLabel(firstMidi, 1)} تا ${midiLabel((firstMidi + 23).coerceAtMost(108), 1)}", color = Color.White, fontSize = 11.sp)
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().then(if (compactLayout) Modifier.height(128.dp) else Modifier.weight(1f)),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -255,7 +300,7 @@ fun PianoScreen(
                             onLearnerPreferenceChanged(volume, labelMode, firstMidi)
                         },
                         enabled = firstMidi < 84,
-                        modifier = Modifier.size(width = 42.dp, height = 38.dp),
+                        modifier = Modifier.size(width = 48.dp, height = 48.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                     ) { Text("+", fontSize = 18.sp) }
                     Button(
@@ -264,7 +309,7 @@ fun PianoScreen(
                             onLearnerPreferenceChanged(volume, labelMode, firstMidi)
                         },
                         enabled = firstMidi > 21,
-                        modifier = Modifier.size(width = 42.dp, height = 38.dp),
+                        modifier = Modifier.size(width = 48.dp, height = 48.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                     ) { Text("−", fontSize = 18.sp) }
                 }
@@ -281,11 +326,12 @@ fun PianoScreen(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("نمای کامل ۸۸ کلاویه  •  A0 تا C8", color = Color(0xFFCBD5E1), fontSize = 10.sp)
-                    Text("برای انتخاب محدوده لمس کنید", color = Color(0xFF7DD3FC), fontSize = 10.sp)
-                }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text("نمای کامل ۸۸ کلاویه  •  A0 تا C8", color = Color(0xFFCBD5E1), fontSize = 10.sp)
+                Text("برای انتخاب محدوده لمس کنید", color = Color(0xFF7DD3FC), fontSize = 10.sp)
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     PianoRangeOverview(
                         firstMidi = firstMidi,
@@ -293,9 +339,10 @@ fun PianoScreen(
                             firstMidi = it
                             onLearnerPreferenceChanged(volume, labelMode, firstMidi)
                         },
-                        modifier = Modifier.fillMaxWidth().height(38.dp)
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
                     )
                 }
+            }
             }
         }
     }
@@ -320,10 +367,31 @@ fun PianoPlayableKeys(
     val currentLabelMode by rememberUpdatedState(labelMode)
     val currentCount by rememberUpdatedState(noteCount.coerceIn(1, 48))
     val hapticFeedback = LocalHapticFeedback.current
+    val accessibilityScope = rememberCoroutineScope()
     val pressedNotes = remember { mutableStateMapOf<Int, Int>() }
 
     Canvas(
         modifier = modifier
+            .semantics {
+                contentDescription = "صفحه‌کلید پیانو، محدوده ${midiLabel(firstMidi, 1)} تا ${midiLabel((firstMidi + currentCount - 1).coerceAtMost(108), 1)}"
+                customActions = (0 until currentCount).map { index ->
+                    val note = (currentStart + index).coerceAtMost(108)
+                    val noteName = midiLabel(note, currentLabelMode).ifBlank { "MIDI $note" }
+                    CustomAccessibilityAction("نواختن نت $noteName") {
+                        if (!currentEnabled) {
+                            false
+                        } else {
+                            accessibilityScope.launch {
+                                if (currentOn(note, 0.8f)) {
+                                    delay(300)
+                                    currentOff(note)
+                                }
+                            }
+                            true
+                        }
+                    }
+                }
+            }
             .background(Color(0xFF172635), RoundedCornerShape(10.dp))
             .padding(3.dp)
             .pointerInput(enabled, firstMidi, noteCount, hapticEnabled) {
@@ -469,6 +537,14 @@ private fun PianoRangeOverview(
 ) {
     Canvas(
         modifier = modifier
+            .semantics {
+                contentDescription = "نمای کلی ۸۸ کلاویه؛ لمس برای انتخاب محدودهٔ صفحه‌کلید"
+                progressBarRangeInfo = ProgressBarRangeInfo(firstMidi.toFloat(), 21f..84f, steps = 62)
+                setProgress { selected ->
+                    onSelect(selected.roundToInt().coerceIn(21, 84))
+                    true
+                }
+            }
             .background(Color(0xFF172635), RoundedCornerShape(7.dp))
             .pointerInput(Unit) {
                 awaitPointerEventScope {

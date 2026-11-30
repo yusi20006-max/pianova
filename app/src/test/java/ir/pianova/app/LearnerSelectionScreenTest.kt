@@ -3,8 +3,16 @@ package ir.pianova.app
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import ir.pianova.app.domain.family.LearnerAudience
 import ir.pianova.app.domain.family.LearnerProfile
 import org.junit.Assert.assertEquals
@@ -74,5 +82,54 @@ class LearnerSelectionScreenTest {
 
         composeRule.onNodeWithText("هنوز هنرجویی ثبت نشده است.").assertIsDisplayed()
         composeRule.onNodeWithText("مدیریت خانواده و پروفایل‌ها").assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyFamilyChooserCanScrollInCompactHeight() {
+        composeRule.setContent {
+            Box(Modifier.height(280.dp)) {
+                MaterialTheme {
+                    LearnerSelectionScreen(
+                        learners = emptyList(),
+                        lastActiveLearnerId = null,
+                        destinationLabel = { "مسیر یادگیری" },
+                        onSelectLearner = {},
+                        onManageFamily = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("انتخاب هنرجو آزاد است", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    
+    @Test
+    fun emptyFamilyChooserRemainsScrollableWithLargeSystemFont() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, fontScale = 1.5f)) {
+                Box(Modifier.height(280.dp)) {
+                    MaterialTheme {
+                        LearnerSelectionScreen(
+                            learners = emptyList(),
+                            lastActiveLearnerId = null,
+                            destinationLabel = { "مسیر یادگیری" },
+                            onSelectLearner = {},
+                            onManageFamily = {}
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("چه کسی امروز پیانو می‌نوازد؟").assertIsDisplayed()
+        composeRule.onNodeWithText("مدیریت خانواده و پروفایل‌ها")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("انتخاب هنرجو آزاد است", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 }
