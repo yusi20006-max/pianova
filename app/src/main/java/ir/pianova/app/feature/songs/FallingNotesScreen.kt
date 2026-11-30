@@ -130,6 +130,7 @@ fun FallingNotesScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FallingNotesSession(
     learnerId: String,
