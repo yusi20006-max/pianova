@@ -31,8 +31,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import android.Manifest
+import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.content.Intent
 import android.provider.Settings
 import android.content.pm.PackageManager
@@ -46,7 +49,16 @@ class MainActivity : ComponentActivity() {
     private var bluetoothPermissionLauncher: ActivityResultLauncher<Array<String>>? = null
     private lateinit var mergedPianoInput: MergedPianoInput
     private var engineLoading = false
-    private var audioOutputRouteStatus by mutableStateOf("مسیر خروجی پیش‌فرض سیستم")
+    private var audioOutputRouteStatus by mutableStateOf("مسیر خروجی هنگام پخش مشخص می‌شود")
+    private val audioDeviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
+            refreshAudioOutputRoute()
+        }
+
+        override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
+            refreshAudioOutputRoute()
+        }
+    }
     private var engineStatus by mutableStateOf("در حال آماده‌سازی بانک صدای پیانو…")
     private var engineReady by mutableStateOf(false)
     private var engineRunning by mutableStateOf(false)
@@ -140,6 +152,9 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        val audioManager = getSystemService(AUDIO_SERVICE) as? AudioManager
+        audioManager?.registerAudioDeviceCallback(audioDeviceCallback, Handler(Looper.getMainLooper()))
+        refreshAudioOutputRoute()
         loadAudioEngine()
     }
 
@@ -209,7 +224,10 @@ class MainActivity : ComponentActivity() {
                 } else {
                     "شروع خروجی صوتی ناموفق بود؛ برای تلاش دوباره بزنید"
                 }
-                if (started) monitorAudioEngineState(engine)
+                if (started) {
+                    refreshAudioOutputRoute()
+                    monitorAudioEngineState(engine)
+                }
             }
         }
     }
@@ -243,6 +261,7 @@ class MainActivity : ComponentActivity() {
             audioPlaybackRequested = true
             engineRunning = true
             engineStatus = "نمونه نت‌ها در حال پخش است"
+            refreshAudioOutputRoute()
             monitorAudioEngineState(engine)
             var activeNote: Int? = null
             try {
@@ -317,13 +336,12 @@ class MainActivity : ComponentActivity() {
             AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "بلندگوی گوشی"
             AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> "هدفون سیمی"
             AudioDeviceInfo.TYPE_USB_HEADSET -> "خروجی USB"
-            else -> if (deviceId >= 0) "خروجی صوتی · ${device?.productName ?: deviceId}" else "مسیر خروجی پیش‌فرض سیستم"
+            else -> if (deviceId >= 0) "خروجی صوتی · ${device?.productName ?: deviceId}" else "مسیر خروجی هنگام پخش مشخص می‌شود"
         }
     }
 
     private fun openBluetoothAudioSettings() {
-        val panelIntent = if (Build.VERSION.SDK_INT >= 29) Intent(Settings.ACTION_BLUETOOTH_SETTINGS) else Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
-        runCatching { startActivity(panelIntent) }.onFailure { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+        startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
     }
 
     private fun stopAudioEngine() {
@@ -385,6 +403,8 @@ class MainActivity : ComponentActivity() {
         referencePlaybackJob?.cancel()
         audioStateMonitorJob?.cancel()
         resumeAudioAfterPause = false
+        val audioManager = getSystemService(AUDIO_SERVICE) as? AudioManager
+        audioManager?.unregisterAudioDeviceCallback(audioDeviceCallback)
         val engine = audioEngine
         audioEngine = null
         if (engine != null) engine.close()
