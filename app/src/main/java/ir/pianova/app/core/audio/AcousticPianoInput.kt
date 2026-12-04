@@ -45,9 +45,7 @@ class AcousticPianoInput(context: Context) : PianoInput, AutoCloseable {
     private var captureJob: Job? = null
     @Volatile private var audioRecord: AudioRecord? = null
     private val noteLock = Any()
-    private val heldNotes = mutableSetOf<Int>()
-    private val stableFrames = mutableMapOf<Int, Int>()
-    private val missingFrames = mutableMapOf<Int, Int>()
+    private val noteTracker = AcousticNoteTracker()
     private val sampleRate = 22_050
     private val frameSize = 4096
     private val hopSize = frameSize / 2
@@ -138,52 +136,29 @@ class AcousticPianoInput(context: Context) : PianoInput, AutoCloseable {
 
     private fun processFrame(frame: ShortArray) {
         val result = detector.detect(frame, sampleRate)
-        val confidence = result.confidence
         synchronized(noteLock) {
-            if (confidence < 0.22f || result.midiNotes.isEmpty()) {
-                heldNotes.toList().forEach { note ->
-                    val missing = (missingFrames[note] ?: 0) + 1
-                    missingFrames[note] = missing
-                    if (missing >= 2) releaseNote(note)
+            val events = noteTracker.update(
+                midiNotes = result.midiNotes,
+                confidence = result.confidence,
+                velocity = result.rms * 5.0f,
+                timestampMs = nowMs()
+            )
+            events.forEach { eventQueue.trySend(it) }
+            statusFlow.value = AcousticInputStatus(
+                true,
+                result.confidence,
+                if (result.confidence < 0.22f || result.midiNotes.isEmpty()) {
+                    if (result.rms < 0.012f) "صدای پیانو کم است؛ کمی نزدیک‌تر بنواز."
+                    else "صدا واضح نیست؛ یک نت را آرام و واضح دوباره بنواز."
+                } else {
+                    "نت دریافت شد؛ ادامه بده."
                 }
-                statusFlow.value = AcousticInputStatus(
-                    true,
-                    confidence,
-                    if (result.rms < 0.012f) "صدای پیانو کم است؛ کمی نزدیک‌تر بنواز." else "صدا واضح نیست؛ یک نت را آرام و واضح دوباره بنواز."
-                )
-                return
-            }
-
-            val detected = result.midiNotes.toSet()
-            detected.forEach { note ->
-                missingFrames[note] = 0
-                val stable = (stableFrames[note] ?: 0) + 1
-                stableFrames[note] = stable
-                if (stable >= 2 && note !in heldNotes) {
-                    heldNotes += note
-                    val velocity = (result.rms * 5.0f).coerceIn(0.15f, 1f)
-                    eventQueue.trySend(PianoEvent.NoteOn(note, velocity, nowMs()))
-                }
-            }
-            heldNotes.toList().filter { it !in detected }.forEach { note ->
-                val missing = (missingFrames[note] ?: 0) + 1
-                missingFrames[note] = missing
-                if (missing >= 2) releaseNote(note)
-            }
-            statusFlow.value = AcousticInputStatus(true, confidence, "نت دریافت شد؛ ادامه بده.")
+            )
         }
     }
 
-    private fun releaseNote(note: Int) {
-        if (heldNotes.remove(note)) eventQueue.trySend(PianoEvent.NoteOff(note, nowMs()))
-        stableFrames.remove(note)
-        missingFrames.remove(note)
-    }
-
     private fun releaseHeldNotes() = synchronized(noteLock) {
-        heldNotes.toList().forEach { releaseNote(it) }
-        stableFrames.clear()
-        missingFrames.clear()
+        noteTracker.releaseAll(nowMs()).forEach { eventQueue.trySend(it) }
     }
 
     private fun nowMs() = System.nanoTime() / 1_000_000L
