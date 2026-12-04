@@ -95,7 +95,11 @@ bool AudioEngine::startLocked() {
     if (started_.load(std::memory_order_acquire)) return true;
 
     oboe::AudioStreamBuilder builder;
+    // Explicit media attributes keep Android's system Bluetooth media route
+    // eligible for this stream instead of relying on platform defaults.
     builder.setDirection(oboe::Direction::Output)
+        ->setUsage(oboe::Usage::Media)
+        ->setContentType(oboe::ContentType::Music)
         ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
         ->setSharingMode(oboe::SharingMode::Exclusive)
         ->setFormat(oboe::AudioFormat::Float)
