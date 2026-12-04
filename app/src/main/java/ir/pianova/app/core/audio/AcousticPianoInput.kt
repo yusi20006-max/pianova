@@ -140,7 +140,7 @@ class AcousticPianoInput(context: Context) : PianoInput, AutoCloseable {
             val events = noteTracker.update(
                 midiNotes = result.midiNotes,
                 confidence = result.confidence,
-                velocity = result.rms * 5.0f,
+                velocity = (result.rms * 5.0f).coerceIn(0.15f, 1.0f),
                 timestampMs = nowMs()
             )
             events.forEach { eventQueue.trySend(it) }
