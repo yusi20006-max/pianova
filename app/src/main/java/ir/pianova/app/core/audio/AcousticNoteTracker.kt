@@ -35,7 +35,7 @@ class AcousticNoteTracker(
 
         // Pending notes must be present in consecutive qualifying frames.
         stableFrames.keys.filter { it !in detected && it !in heldNotes }
-            .forEach(stableFrames::remove)
+            .forEach { stableFrames.remove(it) }
 
         detected.forEach { note ->
             missingFrames[note] = 0
