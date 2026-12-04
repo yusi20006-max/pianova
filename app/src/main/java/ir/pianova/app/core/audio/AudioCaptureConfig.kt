@@ -10,7 +10,7 @@ data class AudioCaptureConfiguration(
  * Device support is queried at runtime because advertised rates vary by model.
  */
 internal object AudioCaptureConfig {
-    private val preferredSampleRates = listOf(44_100, 48_000, 22_050, 16_000)
+    private val preferredSampleRates = listOf(22_050, 16_000, 44_100, 48_000)
 
     fun supportedConfigurations(minBufferSize: (Int) -> Int): List<AudioCaptureConfiguration> =
         preferredSampleRates.mapNotNull { sampleRate ->
