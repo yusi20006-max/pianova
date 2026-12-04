@@ -5,10 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -205,12 +207,13 @@ fun PianoScreen(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compactLayout = maxHeight < 520.dp || LocalDensity.current.fontScale > 1.2f
+            val compactLandscape = maxWidth > maxHeight && maxHeight < 440.dp
             Column(
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxWidth()
                     .background(Color(0xFF0B1422))
-                    .then(if (compactLayout) Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                    .then(if (compactLayout) Modifier.verticalScroll(rememberScrollState()) else Modifier.fillMaxHeight())
+                    .padding(horizontal = if (compactLandscape) 8.dp else 14.dp, vertical = if (compactLandscape) 4.dp else 8.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compactLandscape) 3.dp else 5.dp)
             ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -277,7 +280,7 @@ fun PianoScreen(
                         },
                         enabled = running,
                         valueRange = 0.05f..1f,
-                        modifier = Modifier.weight(1f).height(48.dp)
+                        modifier = Modifier.weight(1f).height(if (compactLandscape) 22.dp else 48.dp)
                     )
                 }
                 Text(
@@ -288,9 +291,13 @@ fun PianoScreen(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().then(if (compactLayout) Modifier.height(128.dp) else Modifier.weight(1f)),
+                modifier = Modifier.fillMaxWidth().then(
+                    if (compactLandscape) Modifier.height(125.dp)
+                    else if (compactLayout) Modifier.height(128.dp)
+                    else Modifier.weight(1f)
+                ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (compactLandscape) 4.dp else 10.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("اکتاو", color = Color(0xFF9FB3C1), fontSize = 10.sp)
@@ -300,7 +307,7 @@ fun PianoScreen(
                             onLearnerPreferenceChanged(volume, labelMode, firstMidi)
                         },
                         enabled = firstMidi < 84,
-                        modifier = Modifier.size(width = 48.dp, height = 48.dp),
+                        modifier = Modifier.size(width = if (compactLandscape) 42.dp else 48.dp, height = if (compactLandscape) 38.dp else 48.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                     ) { Text("+", fontSize = 18.sp) }
                     Button(
@@ -326,7 +333,7 @@ fun PianoScreen(
                 }
             }
 
-            Column(
+            if (!compactLandscape) Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
