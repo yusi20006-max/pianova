@@ -46,7 +46,7 @@ class AcousticPianoInput(context: Context) : PianoInput, AutoCloseable {
     @Volatile private var audioRecord: AudioRecord? = null
     private val noteLock = Any()
     private val noteTracker = AcousticNoteTracker()
-    private val sampleRate = 22_050
+    private var sampleRate = 22_050
     private val frameSize = 4096
     private val hopSize = frameSize / 2
 
@@ -60,35 +60,49 @@ class AcousticPianoInput(context: Context) : PianoInput, AutoCloseable {
             statusFlow.value = AcousticInputStatus(false, 0f, "برای شنیدن پیانو، اجازهٔ میکروفون لازم است.")
             return false
         }
-        val minBuffer = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        if (minBuffer <= 0) {
-            statusFlow.value = AcousticInputStatus(false, 0f, "میکروفون این دستگاه آمادهٔ استفاده نیست.")
-            return false
-        }
-        val recorder = runCatching {
-            AudioRecord(
-                MediaRecorder.AudioSource.MIC,
-                sampleRate,
+        val configurations = AudioCaptureConfig.supportedConfigurations { rate ->
+            AudioRecord.getMinBufferSize(
+                rate,
                 AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                maxOf(minBuffer, frameSize * 2)
+                AudioFormat.ENCODING_PCM_16BIT
             )
-        }.getOrNull()
-        if (recorder == null || recorder.state != AudioRecord.STATE_INITIALIZED) {
-            runCatching { recorder?.release() }
-            statusFlow.value = AcousticInputStatus(false, 0f, "راه‌اندازی میکروفون ناموفق بود.")
+        }
+        var recorder: AudioRecord? = null
+        var selectedSampleRate: Int? = null
+        for (configuration in configurations) {
+            val candidate = runCatching {
+                AudioRecord(
+                    MediaRecorder.AudioSource.MIC,
+                    configuration.sampleRate,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    maxOf(configuration.minBufferSize, frameSize * 2)
+                )
+            }.getOrNull()
+            if (candidate?.state == AudioRecord.STATE_INITIALIZED) {
+                recorder = candidate
+                selectedSampleRate = configuration.sampleRate
+                break
+            }
+            runCatching { candidate?.release() }
+        }
+        val activeRecorder = recorder
+        val activeSampleRate = selectedSampleRate
+        if (activeRecorder == null || activeSampleRate == null) {
+            statusFlow.value = AcousticInputStatus(false, 0f, "میکروفون این دستگاه با نرخ‌های پشتیبانی‌شده آماده نشد.")
             return false
         }
+        sampleRate = activeSampleRate
         return runCatching {
-            recorder.startRecording()
-            audioRecord = recorder
+            activeRecorder.startRecording()
+            audioRecord = activeRecorder
             running.set(true)
             statusFlow.value = AcousticInputStatus(true, 0f, "در حال شنیدن پیانو…")
-            captureJob = captureScope.launch { captureLoop(recorder) }
+            captureJob = captureScope.launch { captureLoop(activeRecorder) }
             true
         }.getOrElse {
             running.set(false)
-            runCatching { recorder.release() }
+            runCatching { activeRecorder.release() }
             statusFlow.value = AcousticInputStatus(false, 0f, "شروع شنود صوتی ناموفق بود.")
             false
         }
