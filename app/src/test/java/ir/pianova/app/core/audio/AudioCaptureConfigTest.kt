@@ -9,17 +9,18 @@ class AudioCaptureConfigTest {
     fun keepsOnlyRatesAcceptedByTheDeviceInPreferenceOrder() {
         val configurations = AudioCaptureConfig.supportedConfigurations { rate ->
             when (rate) {
+                22_050 -> 4096
+                16_000 -> 0
                 44_100 -> -1
                 48_000 -> 8192
-                22_050 -> 4096
                 else -> 0
             }
         }
 
         assertEquals(
             listOf(
-                AudioCaptureConfiguration(48_000, 8192),
-                AudioCaptureConfiguration(22_050, 4096)
+                AudioCaptureConfiguration(22_050, 4096),
+                AudioCaptureConfiguration(48_000, 8192)
             ),
             configurations
         )
@@ -28,11 +29,12 @@ class AudioCaptureConfigTest {
     @Test
     fun continuesWhenADeviceRateQueryThrows() {
         val configurations = AudioCaptureConfig.supportedConfigurations { rate ->
-            if (rate == 44_100) error("unsupported")
-            if (rate == 48_000) 6144 else -2
+            if (rate == 22_050) error("unsupported")
+            if (rate == 16_000) -2
+            if (rate == 44_100) 6144 else -2
         }
 
-        assertEquals(listOf(AudioCaptureConfiguration(48_000, 6144)), configurations)
+        assertEquals(listOf(AudioCaptureConfiguration(44_100, 6144)), configurations)
     }
 
     @Test
