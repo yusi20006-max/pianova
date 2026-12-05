@@ -1,6 +1,7 @@
 package ir.pianova.app.core.midi
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -25,12 +26,13 @@ class PracticeInputRouter(
     private val lock = Any()
     private val midiHeld = mutableSetOf<Int>()
     private val microphoneHeld = mutableSetOf<Int>()
+    private val inputJobs = mutableListOf<Job>()
     private var midiSustain = false
     private var microphoneSustain = false
 
     init {
         scope.launch { for (event in queue) eventFlow.emit(event) }
-        scope.launch {
+        inputJobs += scope.launch {
             midiInput.events.collect { event ->
                 synchronized(lock) {
                     if (modeFlow.value != PracticeInputMode.MIDI) return@synchronized
@@ -40,7 +42,7 @@ class PracticeInputRouter(
                 }
             }
         }
-        scope.launch {
+        inputJobs += scope.launch {
             microphoneInput.events.collect { event ->
                 synchronized(lock) {
                     if (modeFlow.value != PracticeInputMode.MICROPHONE) return@synchronized
@@ -85,6 +87,10 @@ class PracticeInputRouter(
             midiSustain = false
             microphoneSustain = false
         }
+        // Closing the channel lets the queue worker drain pending NoteOff
+        // events; cancel only the two long-lived source collectors here.
         queue.close()
+        inputJobs.forEach(Job::cancel)
+        inputJobs.clear()
     }
 }
