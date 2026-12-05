@@ -620,7 +620,11 @@ fun LessonPlayerScreen(
                     trackColor = PianovaSage
                 )
                 Text(
-                    "دقت کل درس: ${lessonAccuracy.accuracyPercent}٪  |  حداقل لازم: ${lesson.completionCriteria.minimumAccuracyPercent}٪",
+                    if (accuracyLoaded) {
+                        "دقت کل درس: ${lessonAccuracy.accuracyPercent}٪  |  حداقل لازم: ${lesson.completionCriteria.minimumAccuracyPercent}٪"
+                    } else {
+                        "در حال محاسبهٔ دقت کل درس…"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = PianovaMuted
                 )
