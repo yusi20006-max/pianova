@@ -11,19 +11,21 @@ class LessonAccuracyCalculatorTest {
     @Test
     fun aggregatesCorrectWrongExtraAndMissingUnitsAcrossWholeLessonAndRetries() {
         val sequence = LessonStep.PlaySequence("scale", "سه نت", listOf(60, 62, 64))
-        val entries = listOf(entry(sequence))
+        val singleNote = LessonStep.PlayNote("middle-g", "سل", 67)
+        val entries = listOf(entry(sequence), entry(singleNote))
         val records = listOf(
             LessonEvaluationRecord("attempt-1", "scale", EvaluationStatus.CORRECT, listOf(60, 62, 64), 1L),
-            LessonEvaluationRecord("attempt-2", "scale", EvaluationStatus.MISSING_NOTE, listOf(62, 70, 60), 2L)
+            LessonEvaluationRecord("attempt-2", "scale", EvaluationStatus.MISSING_NOTE, listOf(62, 70, 60), 2L),
+            LessonEvaluationRecord("attempt-3", "middle-g", EvaluationStatus.CORRECT, listOf(67), 3L)
         )
 
         val summary = LessonAccuracyCalculator.calculate(entries, records)
 
-        assertEquals(4, summary.correctUnits)
+        assertEquals(5, summary.correctUnits)
         assertEquals(1, summary.incorrectUnits)
         assertEquals(2, summary.missingUnits)
         assertEquals(1, summary.extraUnits)
-        assertEquals(50, summary.accuracyPercent)
+        assertEquals(55, summary.accuracyPercent)
     }
 
     @Test
