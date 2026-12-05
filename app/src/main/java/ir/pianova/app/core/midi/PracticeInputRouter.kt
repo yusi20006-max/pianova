@@ -87,10 +87,10 @@ class PracticeInputRouter(
             midiSustain = false
             microphoneSustain = false
         }
-        // Closing the channel lets the queue worker drain pending NoteOff
-        // events; cancel only the two long-lived source collectors here.
-        queue.close()
+        // Stop new source events, then close the channel so the queue worker
+        // can drain the final NoteOff events already enqueued above.
         inputJobs.forEach { it.cancel() }
         inputJobs.clear()
+        queue.close()
     }
 }
