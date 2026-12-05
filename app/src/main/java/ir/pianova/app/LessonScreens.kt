@@ -744,11 +744,20 @@ fun LessonPlayerScreen(
                             enabled = session != null,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("پایان تلاش و بررسی نت‌های جاافتاده") }
-                    } else if (evaluation.isFinished && !evaluation.isComplete) {
+                    } else if (evaluation.isFinished && !evaluation.isComplete &&
+                        persistedAttemptId == session?.attemptId
+                    ) {
                         TextButton(
                             onClick = { retryAttempt++ },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("تلاش دوباره") }
+                    } else if (evaluation.isFinished && !evaluation.isComplete) {
+                        Text(
+                            "در حال ثبت نتیجهٔ تلاش…",
+                            modifier = Modifier.fillMaxWidth(),
+                            color = PianovaMuted,
+                            textAlign = TextAlign.Center
+                        )
                     }
                     TextButton(
                         onClick = {
