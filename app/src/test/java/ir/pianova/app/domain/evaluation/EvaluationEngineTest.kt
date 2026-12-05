@@ -269,13 +269,13 @@ class EvaluationEngineTest {
         input.emit(PianoEvent.NoteOn(60, 0.8f, 1L))
         assertEquals(1, awaitStatus(session, EvaluationStatus.IN_PROGRESS).completedUnits)
         input.emit(PianoEvent.NoteOff(60, 2L))
-        assertEquals(0, session.state.value.completedUnits)
+        assertEquals(0, session.state.first { it.completedUnits == 0 }.completedUnits)
 
         input.emit(PianoEvent.NoteOn(60, 0.8f, 3L))
         input.emit(PianoEvent.NoteOn(64, 0.8f, 4L))
-        assertEquals(2, session.state.value.completedUnits)
+        assertEquals(2, session.state.first { it.completedUnits == 2 }.completedUnits)
         input.emit(PianoEvent.NoteOff(60, 5L))
-        assertEquals(1, session.state.value.completedUnits)
+        assertEquals(1, session.state.first { it.completedUnits == 1 }.completedUnits)
         session.cancel()
     }
 
