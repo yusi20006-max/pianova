@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -17,16 +18,16 @@ class PracticeInputRouterTest {
         val microphone = FakePianoInput()
         val router = PracticeInputRouter(midi, microphone, this)
         val received = async { router.events.take(3).toList() }
-        yield()
+        repeat(5) { yield() }
 
         midi.emit(PianoEvent.NoteOn(60, 0.8f, 1L))
         midi.emit(PianoEvent.NoteOff(60, 2L))
-        yield()
+        repeat(3) { yield() }
         router.setMode(PracticeInputMode.MICROPHONE)
         midi.emit(PianoEvent.NoteOn(62, 0.8f, 3L))
         microphone.emit(PianoEvent.NoteOn(64, 0.8f, 4L))
 
-        val events = received.await()
+        val events = withTimeout(5_000) { received.await() }
         assertEquals(listOf(60, 60, 64), events.map {
             when (it) {
                 is PianoEvent.NoteOn -> it.midiNote
