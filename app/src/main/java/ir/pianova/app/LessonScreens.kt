@@ -462,6 +462,26 @@ fun LessonPlayerScreen(
                     )
                 }
                 if (transition.status == EvaluationStatus.CORRECT || transition.status == EvaluationStatus.MISSING_NOTE) {
+                    val latestEvidenceRows = withContext(Dispatchers.IO) {
+                        progressRepository.observeEvaluationEvidence(learnerId).first()
+                    }
+                    val latestRecords = latestEvidenceRows.asSequence()
+                        .filter { it.lessonId == lesson.id }
+                        .mapNotNull { row ->
+                            val attemptId = row.evaluationId.split(':').getOrNull(1) ?: return@mapNotNull null
+                            val status = runCatching { EvaluationStatus.valueOf(row.status) }.getOrNull()
+                                ?: return@mapNotNull null
+                            LessonEvaluationRecord(
+                                attemptId = attemptId,
+                                stepId = row.stepId,
+                                status = status,
+                                receivedMidiNotes = row.receivedMidiNotesCsv
+                                    .split(',')
+                                    .mapNotNull { it.trim().toIntOrNull() },
+                                occurredAtEpochMillis = row.occurredAtEpochMillis
+                            )
+                        }.toList()
+                    lessonAccuracy = LessonAccuracyCalculator.calculate(entries, latestRecords)
                     persistedAttemptId = activeSession.attemptId
                 }
             }
@@ -810,6 +830,15 @@ fun LessonPlayerScreen(
                 Button(
                     onClick = {
                         val updatedInSession = completedStepIds + step.id
+                        val isFinalStep = stepIndex == entries.lastIndex
+                        val nextStepId = entries.getOrNull(stepIndex + 1)?.step?.id
+                        val completionCriteriaMet = LessonCompletionPolicy.isSatisfied(
+                            allStepIds = entries.map { it.step.id }.toSet(),
+                            completedStepIds = updatedInSession,
+                            requireAllSteps = lesson.completionCriteria.requireAllSteps,
+                            minimumAccuracyPercent = lesson.completionCriteria.minimumAccuracyPercent,
+                            accuracyPercent = lessonAccuracy.accuracyPercent
+                        )
                         completedStepIds = updatedInSession
                         ProgressPersistenceScope.scope.launch {
                             val existing = progressRepository.observeLesson(learnerId, lesson.id).first()
@@ -819,15 +848,8 @@ fun LessonPlayerScreen(
                                 }.getOrDefault(emptyList())
                             }.orEmpty()
                             val allCompletedIds = (previousIds + updatedInSession).toSet()
-                            val completionCriteriaMet = LessonCompletionPolicy.isSatisfied(
-                                allStepIds = entries.map { it.step.id }.toSet(),
-                                completedStepIds = updatedInSession,
-                                requireAllSteps = lesson.completionCriteria.requireAllSteps,
-                                minimumAccuracyPercent = lesson.completionCriteria.minimumAccuracyPercent,
-                                accuracyPercent = lessonAccuracy.accuracyPercent
-                            )
                             val lessonCompleted = existing?.isCompleted == true ||
-                                (stepIndex == entries.lastIndex && completionCriteriaMet)
+                                (isFinalStep && completionCriteriaMet)
                             val now = System.currentTimeMillis()
                             progressRepository.saveLessonProgress(
                                 ir.pianova.app.core.database.LessonProgressEntity(
@@ -838,19 +860,13 @@ fun LessonPlayerScreen(
                                     isCompleted = lessonCompleted,
                                     lastAccessedAtEpochMillis = now,
                                     completedAtEpochMillis = if (lessonCompleted) existing?.completedAtEpochMillis ?: now else null,
-                                    currentStepId = if (lessonCompleted) null else entries.getOrNull(stepIndex + 1)?.step?.id
+                                    currentStepId = if (lessonCompleted) null else nextStepId
                                 )
                             )
                         }
-                        if (stepIndex < entries.lastIndex) {
+                        if (!isFinalStep) {
                             stepIndex++
-                        } else if (LessonCompletionPolicy.isSatisfied(
-                                allStepIds = entries.map { it.step.id }.toSet(),
-                                completedStepIds = updatedInSession,
-                                requireAllSteps = lesson.completionCriteria.requireAllSteps,
-                                minimumAccuracyPercent = lesson.completionCriteria.minimumAccuracyPercent,
-                                accuracyPercent = lessonAccuracy.accuracyPercent
-                            )) {
+                        } else if (completionCriteriaMet) {
                             showCompleteDialog = true
                         } else {
                             showCompletionRequirementsDialog = true

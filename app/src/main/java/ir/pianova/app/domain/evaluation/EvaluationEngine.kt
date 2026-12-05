@@ -277,16 +277,6 @@ class EvaluationSession internal constructor(
         else -> emptyList()
     }
 
-    private fun acceptedSingleNoteCandidates(target: LessonStep.PlayNote): List<Int> {
-        val octaveBase = (target.midiNote / 12) * 12
-        return when {
-            target.acceptedMidiNotes.isNotEmpty() -> target.acceptedMidiNotes.distinct()
-            target.acceptedPitchClasses.isNotEmpty() ->
-                target.acceptedPitchClasses.distinct().map { octaveBase + it }
-            else -> listOf(target.midiNote)
-        }
-    }
-
     private fun completedUnits(): Int = when (step) {
         is LessonStep.PlayNote -> repetitionsCompleted
         is LessonStep.PlaySequence -> sequenceIndex
@@ -330,6 +320,16 @@ class EvaluationSession internal constructor(
     }
 
     companion object {
+    private fun acceptedSingleNoteCandidates(target: LessonStep.PlayNote): List<Int> {
+        val octaveBase = (target.midiNote / 12) * 12
+        return when {
+            target.acceptedMidiNotes.isNotEmpty() -> target.acceptedMidiNotes.distinct()
+            target.acceptedPitchClasses.isNotEmpty() ->
+                target.acceptedPitchClasses.distinct().map { octaveBase + it }
+            else -> listOf(target.midiNote)
+        }
+    }
+
         private fun initialState(step: LessonStep): EvaluationState {
             val expected = when (step) {
                 is LessonStep.PlayNote -> acceptedSingleNoteCandidates(step)
