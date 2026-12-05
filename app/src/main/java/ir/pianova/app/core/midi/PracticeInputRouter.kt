@@ -90,7 +90,7 @@ class PracticeInputRouter(
         // Closing the channel lets the queue worker drain pending NoteOff
         // events; cancel only the two long-lived source collectors here.
         queue.close()
-        inputJobs.forEach(Job::cancel)
+        inputJobs.forEach { it.cancel() }
         inputJobs.clear()
     }
 }
