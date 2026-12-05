@@ -294,6 +294,7 @@ fun LessonPlayerScreen(
     var showCompleteDialog by remember(lesson.id, startChapterId) { mutableStateOf(false) }
     var showCompletionRequirementsDialog by remember(lesson.id, startChapterId) { mutableStateOf(false) }
     var lessonAccuracy by remember(learnerId, lesson.id) { mutableStateOf(LessonAccuracySummary()) }
+    var accuracyLoaded by remember(learnerId, lesson.id) { mutableStateOf(false) }
     var masteryRefresh by remember(lesson.id) { mutableIntStateOf(0) }
 
     val entry = entries.getOrNull(stepIndex)
@@ -482,6 +483,7 @@ fun LessonPlayerScreen(
                             )
                         }.toList()
                     lessonAccuracy = LessonAccuracyCalculator.calculate(entries, latestRecords)
+                    accuracyLoaded = true
                     persistedAttemptId = activeSession.attemptId
                 }
             }
@@ -507,6 +509,7 @@ fun LessonPlayerScreen(
                     )
                 }.toList()
             lessonAccuracy = LessonAccuracyCalculator.calculate(entries, records)
+            accuracyLoaded = true
         }
     }
 
@@ -571,7 +574,8 @@ fun LessonPlayerScreen(
     val keyboardCount = ((targetNotes.maxOrNull() ?: keyboardStart) - keyboardStart + 1)
         .coerceAtLeast(12).coerceAtMost(24)
     val progress = (stepIndex + 1).toFloat() / entries.size.coerceAtLeast(1)
-    val canAdvance = progressLoaded && (!playable || (evaluation.isComplete && persistedAttemptId == session?.attemptId))
+    val canAdvance = progressLoaded && (stepIndex < entries.lastIndex || accuracyLoaded) &&
+        (!playable || (evaluation.isComplete && persistedAttemptId == session?.attemptId))
     val requiredSkillIds = entries.mapNotNull { it.step.skillId }.toSet()
     val masteredSkillIds = remember(lesson.id, masteryRefresh, requiredSkillIds) {
         lesson.masteryCriteria?.let { criteria ->
@@ -888,8 +892,16 @@ fun LessonPlayerScreen(
             title = { Text("هنوز شرایط پایان درس کامل نشده است") },
             text = {
                 Text(
-                    "دقت فعلی کل درس ${lessonAccuracy.accuracyPercent}٪ است و حداقل ${lesson.completionCriteria.minimumAccuracyPercent}٪ لازم است." +
-                        if (lesson.completionCriteria.requireAllSteps) " همچنین باید همهٔ مراحل درس تکمیل شوند." else ""
+                    listOfNotNull(
+                        if (lessonAccuracy.accuracyPercent < lesson.completionCriteria.minimumAccuracyPercent) {
+                            "دقت فعلی کل درس ${lessonAccuracy.accuracyPercent}٪ است و حداقل ${lesson.completionCriteria.minimumAccuracyPercent}٪ لازم است."
+                        } else null,
+                        if (lesson.completionCriteria.requireAllSteps &&
+                            !completedStepIds.containsAll(entries.map { it.step.id }.toSet())
+                        ) {
+                            "همهٔ مراحل درس باید تکمیل شوند."
+                        } else null
+                    ).joinToString(" ")
                 )
             },
             confirmButton = {
