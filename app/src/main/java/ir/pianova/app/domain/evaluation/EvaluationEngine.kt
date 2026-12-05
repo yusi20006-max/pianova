@@ -80,7 +80,6 @@ class EvaluationSession internal constructor(
 
     private val heldNotes = mutableSetOf<Int>()
     private val receivedNotes = mutableListOf<Int>()
-    private val chordNotesSeen = mutableSetOf<Int>()
     private var sequenceIndex = 0
     private var repetitionsCompleted = 0
     private var collectorJob: Job? = null
@@ -96,11 +95,12 @@ class EvaluationSession internal constructor(
         when (event) {
             is PianoEvent.NoteOn -> onNoteOn(event.midiNote)
             is PianoEvent.NoteOff -> {
-                heldNotes.remove(event.midiNote)
-                if (step is LessonStep.PlayChord) {
+                val removed = heldNotes.remove(event.midiNote)
+                if (removed && step is LessonStep.PlayChord && !_state.value.isComplete) {
                     val expected = step.midiNotes.distinct()
                     val chordHeld = expected.all { it in heldNotes }
                     val hasExtraHeld = heldNotes.any { it !in expected }
+                    val heldExpectedCount = expected.count { it in heldNotes }
                     if (chordHeld && !hasExtraHeld) {
                         publish(
                             status = EvaluationStatus.CORRECT,
@@ -108,6 +108,18 @@ class EvaluationSession internal constructor(
                             feedback = "آفرین، آکورد را درست نواختی!",
                             complete = true,
                             completed = expected.size,
+                            total = expected.size
+                        )
+                    } else {
+                        publish(
+                            status = if (hasExtraHeld) EvaluationStatus.EXTRA_NOTE else EvaluationStatus.IN_PROGRESS,
+                            expected = expected.filterNot { it in heldNotes },
+                            feedback = if (hasExtraHeld) {
+                                "نت اضافه را رها کن تا آکورد بررسی شود."
+                            } else {
+                                "نت‌های آکورد را هم‌زمان نگه دار."
+                            },
+                            completed = heldExpectedCount,
                             total = expected.size
                         )
                     }
@@ -182,7 +194,7 @@ class EvaluationSession internal constructor(
         if (!matchesTarget) {
             publish(
                 status = EvaluationStatus.WRONG_NOTE,
-                expected = listOf(target.midiNote),
+                expected = acceptedSingleNoteCandidates(target),
                 feedback = "این نت درست نیست؛ دوباره امتحان کن."
             )
             return
@@ -192,7 +204,7 @@ class EvaluationSession internal constructor(
         val complete = repetitionsCompleted >= target.repetitionCount
         publish(
             status = if (complete) EvaluationStatus.CORRECT else EvaluationStatus.IN_PROGRESS,
-            expected = if (complete) emptyList() else listOf(target.midiNote),
+            expected = if (complete) emptyList() else acceptedSingleNoteCandidates(target),
             feedback = if (complete) "آفرین، درست نواختی!" else "درست بود؛ یک بار دیگر بنواز.",
             complete = complete
         )
@@ -234,11 +246,11 @@ class EvaluationSession internal constructor(
             return
         }
 
-        chordNotesSeen += note
         val allChordNotesHeld = expected.all { it in heldNotes }
         val hasExtraHeld = heldNotes.any { it !in expected }
         val complete = allChordNotesHeld && !hasExtraHeld
         val hasExtra = allChordNotesHeld && hasExtraHeld
+        val heldExpectedCount = expected.count { it in heldNotes }
         publish(
             status = when {
                 complete -> EvaluationStatus.CORRECT
@@ -252,24 +264,33 @@ class EvaluationSession internal constructor(
                 else -> "خوب است؛ بقیه نت‌های آکورد را هم بنواز."
             },
             complete = complete,
-            completed = chordNotesSeen.size,
+            completed = heldExpectedCount,
             total = expected.size
         )
     }
 
     private fun remainingNotes(): List<Int> = when (step) {
-        is LessonStep.PlayNote -> List((step.repetitionCount - repetitionsCompleted).coerceAtLeast(0)) {
-            step.midiNote
-        }
+        is LessonStep.PlayNote ->
+            if (repetitionsCompleted < step.repetitionCount) acceptedSingleNoteCandidates(step) else emptyList()
         is LessonStep.PlaySequence -> step.midiNotes.drop(sequenceIndex)
         is LessonStep.PlayChord -> step.midiNotes.distinct().filterNot { it in heldNotes }
         else -> emptyList()
     }
 
+    private fun acceptedSingleNoteCandidates(target: LessonStep.PlayNote): List<Int> {
+        val octaveBase = (target.midiNote / 12) * 12
+        return when {
+            target.acceptedMidiNotes.isNotEmpty() -> target.acceptedMidiNotes.distinct()
+            target.acceptedPitchClasses.isNotEmpty() ->
+                target.acceptedPitchClasses.distinct().map { octaveBase + it }
+            else -> listOf(target.midiNote)
+        }
+    }
+
     private fun completedUnits(): Int = when (step) {
         is LessonStep.PlayNote -> repetitionsCompleted
         is LessonStep.PlaySequence -> sequenceIndex
-        is LessonStep.PlayChord -> chordNotesSeen.size
+        is LessonStep.PlayChord -> step.midiNotes.distinct().count { it in heldNotes }
         else -> 0
     }
 
@@ -311,7 +332,7 @@ class EvaluationSession internal constructor(
     companion object {
         private fun initialState(step: LessonStep): EvaluationState {
             val expected = when (step) {
-                is LessonStep.PlayNote -> listOf(step.midiNote)
+                is LessonStep.PlayNote -> acceptedSingleNoteCandidates(step)
                 is LessonStep.PlaySequence -> step.midiNotes
                 is LessonStep.PlayChord -> step.midiNotes.distinct()
                 else -> emptyList()
