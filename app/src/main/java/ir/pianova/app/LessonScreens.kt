@@ -76,6 +76,10 @@ import ir.pianova.app.domain.evaluation.EvaluationEngine
 import ir.pianova.app.domain.evaluation.EvaluationSession
 import ir.pianova.app.domain.evaluation.EvaluationState
 import ir.pianova.app.domain.evaluation.EvaluationStatus
+import ir.pianova.app.domain.evaluation.LessonAccuracyCalculator
+import ir.pianova.app.domain.evaluation.LessonAccuracySummary
+import ir.pianova.app.domain.evaluation.LessonEvaluationRecord
+import ir.pianova.app.domain.evaluation.LessonCompletionPolicy
 import ir.pianova.app.domain.lesson.flattenedSteps
 import ir.pianova.app.domain.lesson.SkillAttempt
 import ir.pianova.app.domain.lesson.previewNotesAt
@@ -235,8 +239,8 @@ fun LessonPlayerScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val masterySessionId = remember(lesson.id, startChapterId) { UUID.randomUUID().toString() }
     val practiceClock = remember(masterySessionId) { PracticeSessionClock() }
-    LaunchedEffect(masterySessionId, pianoInput) {
-        pianoInput.events.collect { event ->
+    LaunchedEffect(masterySessionId, practiceRouter) {
+        practiceRouter.events.collect { event ->
             if (event is PianoEvent.NoteOn) practiceClock.recordNote()
         }
     }
@@ -288,6 +292,9 @@ fun LessonPlayerScreen(
     var completedStepIds by remember(lesson.id, startChapterId) { mutableStateOf(emptySet<String>()) }
     var progressLoaded by remember(learnerId, lesson.id, startChapterId) { mutableStateOf(false) }
     var showCompleteDialog by remember(lesson.id, startChapterId) { mutableStateOf(false) }
+    var showCompletionRequirementsDialog by remember(lesson.id, startChapterId) { mutableStateOf(false) }
+    var lessonAccuracy by remember(learnerId, lesson.id) { mutableStateOf(LessonAccuracySummary()) }
+    var accuracyLoaded by remember(learnerId, lesson.id) { mutableStateOf(false) }
     var masteryRefresh by remember(lesson.id) { mutableIntStateOf(0) }
 
     val entry = entries.getOrNull(stepIndex)
@@ -318,6 +325,7 @@ fun LessonPlayerScreen(
         }
     }
     var session by remember(lesson.id, step.id) { mutableStateOf<EvaluationSession?>(null) }
+    var persistedAttemptId by remember(lesson.id, step.id, retryAttempt) { mutableStateOf<String?>(null) }
 
     DisposableEffect(lifecycleOwner, acousticInput, practiceRouter) {
         val observer = LifecycleEventObserver { _, event ->
@@ -427,8 +435,7 @@ fun LessonPlayerScreen(
 
     LaunchedEffect(step.id, session) {
         val activeSession = session ?: return@LaunchedEffect
-        ProgressPersistenceScope.scope.launch {
-            activeSession.transitions.collect { transition ->
+        activeSession.transitions.collect { transition ->
             if (transition.status in setOf(
                     EvaluationStatus.CORRECT,
                     EvaluationStatus.WRONG_NOTE,
@@ -438,23 +445,71 @@ fun LessonPlayerScreen(
             ) {
                 practiceClock.recordEvaluation(transition.status)
                 val evidenceId = "${masterySessionId}:${activeSession.attemptId}:${transition.receivedNotes.size}:${transition.status.name}"
-                progressRepository.saveEvaluationEvidence(
-                    EvaluationEvidenceEntity(
-                        evaluationId = evidenceId,
-                        learnerId = learnerId,
-                        sessionId = masterySessionId,
-                        lessonId = lesson.id,
-                        stepId = step.id,
-                        skillId = step.skillId,
-                        occurredAtEpochMillis = System.currentTimeMillis(),
-                        status = transition.status.name,
-                        expectedMidiNotesCsv = transition.expectedNotes.ifEmpty { step.targetMidiNotes() }.joinToString(","),
-                        receivedMidiNotesCsv = transition.receivedNotes.joinToString(","),
-                        answerRevealingHintUsed = answerHintEvidence.value
+                withContext(Dispatchers.IO) {
+                    progressRepository.saveEvaluationEvidence(
+                        EvaluationEvidenceEntity(
+                            evaluationId = evidenceId,
+                            learnerId = learnerId,
+                            sessionId = masterySessionId,
+                            lessonId = lesson.id,
+                            stepId = step.id,
+                            skillId = step.skillId,
+                            occurredAtEpochMillis = System.currentTimeMillis(),
+                            status = transition.status.name,
+                            expectedMidiNotesCsv = transition.expectedNotes.ifEmpty { step.targetMidiNotes() }.joinToString(","),
+                            receivedMidiNotesCsv = transition.receivedNotes.joinToString(","),
+                            answerRevealingHintUsed = answerHintEvidence.value
+                        )
                     )
-                )
+                }
+                if (transition.status == EvaluationStatus.CORRECT || transition.status == EvaluationStatus.MISSING_NOTE) {
+                    val latestEvidenceRows = withContext(Dispatchers.IO) {
+                        progressRepository.observeEvaluationEvidence(learnerId).first()
+                    }
+                    val latestRecords = latestEvidenceRows.asSequence()
+                        .filter { it.lessonId == lesson.id }
+                        .mapNotNull { row ->
+                            val attemptId = row.evaluationId.split(':').getOrNull(1) ?: return@mapNotNull null
+                            val status = runCatching { EvaluationStatus.valueOf(row.status) }.getOrNull()
+                                ?: return@mapNotNull null
+                            LessonEvaluationRecord(
+                                attemptId = attemptId,
+                                stepId = row.stepId,
+                                status = status,
+                                receivedMidiNotes = row.receivedMidiNotesCsv
+                                    .split(',')
+                                    .mapNotNull { it.trim().toIntOrNull() },
+                                occurredAtEpochMillis = row.occurredAtEpochMillis
+                            )
+                        }.toList()
+                    lessonAccuracy = LessonAccuracyCalculator.calculate(entries, latestRecords)
+                    accuracyLoaded = true
+                    persistedAttemptId = activeSession.attemptId
+                }
             }
-            }
+        }
+    }
+
+    LaunchedEffect(learnerId, lesson.id, entries) {
+        progressRepository.observeEvaluationEvidence(learnerId).collect { evidenceRows ->
+            val records = evidenceRows.asSequence()
+                .filter { it.lessonId == lesson.id }
+                .mapNotNull { row ->
+                    val attemptId = row.evaluationId.split(':').getOrNull(1) ?: return@mapNotNull null
+                    val status = runCatching { EvaluationStatus.valueOf(row.status) }.getOrNull()
+                        ?: return@mapNotNull null
+                    LessonEvaluationRecord(
+                        attemptId = attemptId,
+                        stepId = row.stepId,
+                        status = status,
+                        receivedMidiNotes = row.receivedMidiNotesCsv
+                            .split(',')
+                            .mapNotNull { it.trim().toIntOrNull() },
+                        occurredAtEpochMillis = row.occurredAtEpochMillis
+                    )
+                }.toList()
+            lessonAccuracy = LessonAccuracyCalculator.calculate(entries, records)
+            accuracyLoaded = true
         }
     }
 
@@ -519,7 +574,8 @@ fun LessonPlayerScreen(
     val keyboardCount = ((targetNotes.maxOrNull() ?: keyboardStart) - keyboardStart + 1)
         .coerceAtLeast(12).coerceAtMost(24)
     val progress = (stepIndex + 1).toFloat() / entries.size.coerceAtLeast(1)
-    val canAdvance = progressLoaded && (!playable || evaluation.isComplete)
+    val canAdvance = progressLoaded && (stepIndex < entries.lastIndex || accuracyLoaded) &&
+        (!playable || (evaluation.isComplete && persistedAttemptId == session?.attemptId))
     val requiredSkillIds = entries.mapNotNull { it.step.skillId }.toSet()
     val masteredSkillIds = remember(lesson.id, masteryRefresh, requiredSkillIds) {
         lesson.masteryCriteria?.let { criteria ->
@@ -562,6 +618,15 @@ fun LessonPlayerScreen(
                     modifier = Modifier.fillMaxWidth().height(7.dp),
                     color = PianovaGreen,
                     trackColor = PianovaSage
+                )
+                Text(
+                    if (accuracyLoaded) {
+                        "دقت کل درس: ${lessonAccuracy.accuracyPercent}٪  |  حداقل لازم: ${lesson.completionCriteria.minimumAccuracyPercent}٪"
+                    } else {
+                        "در حال محاسبهٔ دقت کل درس…"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PianovaMuted
                 )
             }
 
@@ -677,6 +742,27 @@ fun LessonPlayerScreen(
 
             if (playable) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!evaluation.isComplete && !evaluation.isFinished) {
+                        TextButton(
+                            onClick = { session?.finish() },
+                            enabled = session != null,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("پایان تلاش و بررسی نت‌های جاافتاده") }
+                    } else if (evaluation.isFinished && !evaluation.isComplete &&
+                        persistedAttemptId == session?.attemptId
+                    ) {
+                        TextButton(
+                            onClick = { retryAttempt++ },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("تلاش دوباره") }
+                    } else if (evaluation.isFinished && !evaluation.isComplete) {
+                        Text(
+                            "در حال ثبت نتیجهٔ تلاش…",
+                            modifier = Modifier.fillMaxWidth(),
+                            color = PianovaMuted,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                     TextButton(
                         onClick = {
                             if (microphoneMode || microphoneStatus.listening) {
@@ -761,6 +847,15 @@ fun LessonPlayerScreen(
                 Button(
                     onClick = {
                         val updatedInSession = completedStepIds + step.id
+                        val isFinalStep = stepIndex == entries.lastIndex
+                        val nextStepId = entries.getOrNull(stepIndex + 1)?.step?.id
+                        val completionCriteriaMet = LessonCompletionPolicy.isSatisfied(
+                            allStepIds = entries.map { it.step.id }.toSet(),
+                            completedStepIds = updatedInSession,
+                            requireAllSteps = lesson.completionCriteria.requireAllSteps,
+                            minimumAccuracyPercent = lesson.completionCriteria.minimumAccuracyPercent,
+                            accuracyPercent = lessonAccuracy.accuracyPercent
+                        )
                         completedStepIds = updatedInSession
                         ProgressPersistenceScope.scope.launch {
                             val existing = progressRepository.observeLesson(learnerId, lesson.id).first()
@@ -770,7 +865,8 @@ fun LessonPlayerScreen(
                                 }.getOrDefault(emptyList())
                             }.orEmpty()
                             val allCompletedIds = (previousIds + updatedInSession).toSet()
-                            val lessonCompleted = existing?.isCompleted == true || entries.all { it.step.id in allCompletedIds }
+                            val lessonCompleted = existing?.isCompleted == true ||
+                                (isFinalStep && completionCriteriaMet)
                             val now = System.currentTimeMillis()
                             progressRepository.saveLessonProgress(
                                 ir.pianova.app.core.database.LessonProgressEntity(
@@ -781,14 +877,16 @@ fun LessonPlayerScreen(
                                     isCompleted = lessonCompleted,
                                     lastAccessedAtEpochMillis = now,
                                     completedAtEpochMillis = if (lessonCompleted) existing?.completedAtEpochMillis ?: now else null,
-                                    currentStepId = if (lessonCompleted) null else entries.getOrNull(stepIndex + 1)?.step?.id
+                                    currentStepId = if (lessonCompleted) null else nextStepId
                                 )
                             )
                         }
-                        if (stepIndex < entries.lastIndex) {
+                        if (!isFinalStep) {
                             stepIndex++
-                        } else {
+                        } else if (completionCriteriaMet) {
                             showCompleteDialog = true
+                        } else {
+                            showCompletionRequirementsDialog = true
                         }
                     },
                     enabled = canAdvance,
@@ -801,12 +899,43 @@ fun LessonPlayerScreen(
         }
     }
 
+    if (showCompletionRequirementsDialog) {
+        AlertDialog(
+            onDismissRequest = { showCompletionRequirementsDialog = false },
+            title = { Text("هنوز شرایط پایان درس کامل نشده است") },
+            text = {
+                Text(
+                    listOfNotNull(
+                        if (lessonAccuracy.accuracyPercent < lesson.completionCriteria.minimumAccuracyPercent) {
+                            "دقت فعلی کل درس ${lessonAccuracy.accuracyPercent}٪ است و حداقل ${lesson.completionCriteria.minimumAccuracyPercent}٪ لازم است."
+                        } else null,
+                        if (lesson.completionCriteria.requireAllSteps &&
+                            !completedStepIds.containsAll(entries.map { it.step.id }.toSet())
+                        ) {
+                            "همهٔ مراحل درس باید تکمیل شوند."
+                        } else null
+                    ).joinToString(" ")
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    stepIndex = startIndex
+                    retryAttempt++
+                    showCompletionRequirementsDialog = false
+                }) { Text("مرور دوباره از ابتدا") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCompletionRequirementsDialog = false }) { Text("بعداً") }
+            }
+        )
+    }
+
     if (showCompleteDialog) {
         AlertDialog(
             onDismissRequest = { showCompleteDialog = false },
             title = { Text("درس را به پایان رساندی!") },
             text = {
-                Text("در این جلسه ${completedStepIds.size} مرحله را تکمیل کردی. تسلط ثبت‌شده: ${masteredSkillIds.size} از ${requiredSkillIds.size} مهارت.")
+                Text("در این جلسه ${completedStepIds.size} مرحله را تکمیل کردی. دقت کل درس: ${lessonAccuracy.accuracyPercent}٪. تسلط ثبت‌شده: ${masteredSkillIds.size} از ${requiredSkillIds.size} مهارت.")
             },
             confirmButton = {
                 Button(onClick = onExit) { Text("بازگشت به درس‌ها") }

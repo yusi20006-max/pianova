@@ -256,6 +256,47 @@ class EvaluationEngineTest {
         assertEquals("چند نت جا مانده؛ دوباره تلاش کن.", result.feedbackFa)
     }
 
+
+    @Test
+    fun chordProgressReflectsCurrentlyHeldTargetNotesNotNotesTouchedEarlier() = runBlocking {
+        val input = FakePianoInput()
+        val session = EvaluationEngine(input).start(
+            LessonStep.PlayChord("c-major-progress", "آکورد دو ماژور", listOf(60, 64, 67)),
+            this
+        )
+        yield()
+
+        input.emit(PianoEvent.NoteOn(60, 0.8f, 1L))
+        assertEquals(1, awaitStatus(session, EvaluationStatus.IN_PROGRESS).completedUnits)
+        input.emit(PianoEvent.NoteOff(60, 2L))
+        assertEquals(0, session.state.first { it.completedUnits == 0 }.completedUnits)
+
+        input.emit(PianoEvent.NoteOn(60, 0.8f, 3L))
+        input.emit(PianoEvent.NoteOn(64, 0.8f, 4L))
+        assertEquals(2, session.state.first { it.completedUnits == 2 }.completedUnits)
+        input.emit(PianoEvent.NoteOff(60, 5L))
+        assertEquals(1, session.state.first { it.completedUnits == 1 }.completedUnits)
+        session.cancel()
+    }
+
+    @Test
+    fun finishShowsAllAcceptedPitchClassCandidatesForFlexibleNoteSkill() = runBlocking {
+        val input = FakePianoInput()
+        val session = EvaluationEngine(input).start(
+            LessonStep.PlayNote(
+                id = "any-white-key",
+                title = "کلید سفید",
+                midiNote = 60,
+                acceptedPitchClasses = listOf(0, 2, 4, 5, 7, 9, 11)
+            ),
+            this
+        )
+        yield()
+
+        val result = session.finish()
+        assertEquals(listOf(60, 62, 64, 65, 67, 69, 71), result.expectedNotes)
+    }
+
     private suspend fun awaitStatus(
         session: EvaluationSession,
         status: EvaluationStatus

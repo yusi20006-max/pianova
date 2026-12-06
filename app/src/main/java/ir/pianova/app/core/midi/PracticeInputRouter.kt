@@ -1,7 +1,7 @@
 package ir.pianova.app.core.midi
 
-import ir.pianova.app.core.audio.AcousticPianoInput
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -15,7 +15,7 @@ enum class PracticeInputMode { MIDI, MICROPHONE }
 /** Routes practice evaluation to one selected input mode to avoid duplicate notes. */
 class PracticeInputRouter(
     private val midiInput: PianoInput,
-    private val microphoneInput: AcousticPianoInput,
+    private val microphoneInput: PianoInput,
     scope: CoroutineScope
 ) : PianoInput, AutoCloseable {
     private val eventFlow = MutableSharedFlow<PianoEvent>(replay = 0, extraBufferCapacity = 128)
@@ -26,12 +26,13 @@ class PracticeInputRouter(
     private val lock = Any()
     private val midiHeld = mutableSetOf<Int>()
     private val microphoneHeld = mutableSetOf<Int>()
+    private val inputJobs = mutableListOf<Job>()
     private var midiSustain = false
     private var microphoneSustain = false
 
     init {
         scope.launch { for (event in queue) eventFlow.emit(event) }
-        scope.launch {
+        inputJobs += scope.launch {
             midiInput.events.collect { event ->
                 synchronized(lock) {
                     if (modeFlow.value != PracticeInputMode.MIDI) return@synchronized
@@ -41,7 +42,7 @@ class PracticeInputRouter(
                 }
             }
         }
-        scope.launch {
+        inputJobs += scope.launch {
             microphoneInput.events.collect { event ->
                 synchronized(lock) {
                     if (modeFlow.value != PracticeInputMode.MICROPHONE) return@synchronized
@@ -86,6 +87,10 @@ class PracticeInputRouter(
             midiSustain = false
             microphoneSustain = false
         }
+        // Stop new source events, then close the channel so the queue worker
+        // can drain the final NoteOff events already enqueued above.
+        inputJobs.forEach { it.cancel() }
+        inputJobs.clear()
         queue.close()
     }
 }

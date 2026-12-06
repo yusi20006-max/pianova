@@ -58,6 +58,14 @@ jobs:
       - name: Run EvaluationEngine tests
         run: timeout 7m gradle --init-script /tmp/pianova-test-logging.gradle --no-daemon --console=plain testDebugUnitTest --tests 'ir.pianova.app.domain.evaluation.EvaluationEngineTest' --info --stacktrace
 
+      - name: Run lesson accuracy and input router tests
+        run: timeout 7m gradle --init-script /tmp/pianova-test-logging.gradle --no-daemon --console=plain testDebugUnitTest --tests 'ir.pianova.app.domain.evaluation.LessonAccuracyCalculatorTest' --tests 'ir.pianova.app.core.midi.PracticeInputRouterTest' --info --stacktrace
+
+      # Exercise the audio detector and note tracker with generated PCM frames,
+      # without requiring a physical piano or microphone.
+      - name: Run synthetic acoustic signal tests
+        run: timeout 7m gradle --init-script /tmp/pianova-test-logging.gradle --no-daemon --console=plain testDebugUnitTest --tests 'ir.pianova.app.core.audio.PolyphonicPitchDetectorTest' --tests 'ir.pianova.app.core.audio.AcousticNoteTrackerTest' --info --stacktrace
+
       # Keep input, parser, and lesson-navigation logic isolated from the
       # evaluator suite while still running every unit test class explicitly.
       - name: Run MIDI, lesson parser, and lesson navigation tests
