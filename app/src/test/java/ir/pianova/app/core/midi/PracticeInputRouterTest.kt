@@ -37,7 +37,7 @@ class PracticeInputRouterTest {
         val midi = FakePianoInput()
         val microphone = FakePianoInput()
         val router = PracticeInputRouter(midi, microphone, this)
-        val received = async { router.events.take(8).toList() }
+        val received = async { router.events.take(9).toList() }
         repeat(5) { yield() }
         midi.emit(PianoEvent.NoteOn(60, 0.8f, 1L))
         midi.emit(PianoEvent.Sustain(true, 2L))
@@ -57,6 +57,7 @@ class PracticeInputRouterTest {
         assertEquals(PianoEvent.Sustain(true, 4L), events[5])
         assertTrue(events[6] is PianoEvent.NoteOff && (events[6] as PianoEvent.NoteOff).midiNote == 64)
         assertTrue(events[7] is PianoEvent.Sustain && !(events[7] as PianoEvent.Sustain).enabled)
+        assertEquals(PianoEvent.NoteOn(67, 0.8f, 5L), events[8])
         router.close()
     }
 
