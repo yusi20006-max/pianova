@@ -1,10 +1,13 @@
 package ir.pianova.app.core.midi
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.withTimeout
@@ -66,7 +69,7 @@ class PracticeInputRouterTest {
         val midi = FakePianoInput()
         val microphone = FakePianoInput()
         val router = PracticeInputRouter(midi, microphone, this)
-        val received = async { router.events.take(3).toList() }
+        val received = async { router.events.take(4).toList() }
         repeat(5) { yield() }
         midi.emit(PianoEvent.NoteOn(72, 0.7f, 10L))
         midi.emit(PianoEvent.Sustain(true, 11L))
@@ -74,8 +77,9 @@ class PracticeInputRouterTest {
         router.close()
         val events = withTimeout(5_000) { received.await() }
         assertEquals(PianoEvent.NoteOn(72, 0.7f, 10L), events[0])
-        assertTrue(events[1] is PianoEvent.NoteOff && (events[1] as PianoEvent.NoteOff).midiNote == 72)
-        assertTrue(events[2] is PianoEvent.Sustain && !(events[2] as PianoEvent.Sustain).enabled)
+        assertEquals(PianoEvent.Sustain(true, 11L), events[1])
+        assertTrue(events[2] is PianoEvent.NoteOff && (events[2] as PianoEvent.NoteOff).midiNote == 72)
+        assertTrue(events[3] is PianoEvent.Sustain && !(events[3] as PianoEvent.Sustain).enabled)
     }
 
     @Test
@@ -83,15 +87,22 @@ class PracticeInputRouterTest {
         val midi = FakePianoInput()
         val microphone = FakePianoInput()
         val router = PracticeInputRouter(midi, microphone, this)
-        val received = async { router.events.take(1).toList() }
+        val firstEvent = CompletableDeferred<PianoEvent>()
+        val observed = mutableListOf<PianoEvent>()
+        val collector = launch {
+            router.events.collect { event ->
+                observed += event
+                firstEvent.complete(event)
+            }
+        }
         repeat(5) { yield() }
         midi.emit(PianoEvent.NoteOn(60, 0.8f, 1L))
+        assertEquals(PianoEvent.NoteOn(60, 0.8f, 1L), withTimeout(5_000) { firstEvent.await() })
         router.close()
-        val events = withTimeout(5_000) { received.await() }
         midi.emit(PianoEvent.NoteOn(62, 0.8f, 2L))
-        repeat(3) { yield() }
-        assertEquals(1, events.size)
-        assertEquals(60, events.single().note())
+        repeat(5) { yield() }
+        assertEquals(listOf(PianoEvent.NoteOn(60, 0.8f, 1L)), observed)
+        collector.cancel()
     }
 
     private fun PianoEvent.note(): Int = when (this) {
