@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -33,6 +34,7 @@ class SyntheticPracticePipelineTest {
         )
         val detector = PolyphonicPitchDetector()
         val tracker = AcousticNoteTracker()
+        repeat(5) { yield() }
         val chord = detect(detector, listOf(60, 64, 67), 0.22f)
         assertTrue("C major pitches missing: ${chord.midiNotes}", chord.midiNotes.containsAll(listOf(60, 64, 67)))
         repeat(2) { frame ->
@@ -54,6 +56,7 @@ class SyntheticPracticePipelineTest {
         val session = EvaluationEngine(router).start(LessonStep.PlayNote("synthetic-a4", "لا", 69), this)
         val detector = PolyphonicPitchDetector()
         val tracker = AcousticNoteTracker()
+        repeat(5) { yield() }
         val wrong = detect(detector, listOf(71), 0.45f)
         repeat(2) { frame ->
             tracker.update(wrong.midiNotes, wrong.confidence, 0.8f, frame.toLong() + 1L)
