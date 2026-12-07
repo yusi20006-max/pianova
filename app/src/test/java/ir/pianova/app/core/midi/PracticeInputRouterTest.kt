@@ -88,20 +88,31 @@ class PracticeInputRouterTest {
         val microphone = FakePianoInput()
         val router = PracticeInputRouter(midi, microphone, this)
         val firstEvent = CompletableDeferred<PianoEvent>()
+        val finalReleaseEvent = CompletableDeferred<PianoEvent>()
         val observed = mutableListOf<PianoEvent>()
         val collector = launch {
             router.events.collect { event ->
                 observed += event
-                firstEvent.complete(event)
+                when (observed.size) {
+                    1 -> firstEvent.complete(event)
+                    2 -> finalReleaseEvent.complete(event)
+                }
             }
         }
         repeat(5) { yield() }
         midi.emit(PianoEvent.NoteOn(60, 0.8f, 1L))
         assertEquals(PianoEvent.NoteOn(60, 0.8f, 1L), withTimeout(5_000) { firstEvent.await() })
+
         router.close()
+        val finalRelease = withTimeout(5_000) { finalReleaseEvent.await() }
+        assertTrue(finalRelease is PianoEvent.NoteOff && finalRelease.midiNote == 60)
+
         midi.emit(PianoEvent.NoteOn(62, 0.8f, 2L))
         repeat(5) { yield() }
-        assertEquals(listOf(PianoEvent.NoteOn(60, 0.8f, 1L)), observed)
+        assertEquals(
+            listOf(PianoEvent.NoteOn(60, 0.8f, 1L), finalRelease),
+            observed
+        )
         collector.cancel()
     }
 
