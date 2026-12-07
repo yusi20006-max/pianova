@@ -66,6 +66,10 @@ jobs:
       - name: Run synthetic acoustic signal tests
         run: timeout 7m gradle --init-script /tmp/pianova-test-logging.gradle --no-daemon --console=plain testDebugUnitTest --tests 'ir.pianova.app.core.audio.PolyphonicPitchDetectorTest' --tests 'ir.pianova.app.core.audio.AcousticNoteTrackerTest' --info --stacktrace
 
+      # Exercise generated PCM through the evaluator without physical hardware.
+      - name: Run synthetic practice pipeline tests
+        run: timeout 7m gradle --init-script /tmp/pianova-test-logging.gradle --no-daemon --console=plain testDebugUnitTest --tests 'ir.pianova.app.core.audio.SyntheticPracticePipelineTest' --info --stacktrace
+
       # Keep input, parser, and lesson-navigation logic isolated from the
       # evaluator suite while still running every unit test class explicitly.
       - name: Run MIDI, lesson parser, and lesson navigation tests
